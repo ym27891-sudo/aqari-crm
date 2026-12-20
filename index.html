@@ -2092,7 +2092,7 @@ table.dt .n{text-align:center}
       case 'rep': A.state.rep = t.getAttribute('data-f'); render(); break;
       case 'dfilter': A.state.dealFilter = t.getAttribute('data-f'); render(); break;
       case 'wscope': A.state.wscope = t.getAttribute('data-v'); A.state.page = 1; render(); break;
-      case 'wview': A.state.wview = t.getAttribute('data-v'); render(); break;
+      case 'wview': A.state.wview = t.getAttribute('data-v'); A.state.wviewSet = 1; render(); break;
       case 'wpage': A.state.page = Number(t.getAttribute('data-v')) || 1; render(); window.scrollTo(0, 0); break;
       case 'adv-open': A.state.advOpen = true; render(); break;
       case 'adv-close': A.state.advOpen = false; A.state.page = 1; render(); break;
@@ -2176,7 +2176,7 @@ table.dt .n{text-align:center}
   /* ---------- init ---------- */
   function init() {
     A.load();
-    if (window.innerWidth < 900 && !A.state.wviewSet) { A.state.wview = 'card'; A.state.wviewSet = 1; }
+    if (!A.state.wviewSet) { A.state.wview = (window.innerWidth < 900) ? 'card' : 'list'; }
     var m = /[?&]as=([A-Za-z0-9]+)/.exec(location.search);
     if (m) {
       var uu = A.DB.users.filter(function (x) { return x.id === m[1]; })[0];
