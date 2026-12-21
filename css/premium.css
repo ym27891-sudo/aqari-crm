@@ -687,3 +687,35 @@ tbody tr[data-act]{cursor:pointer}
   .filtercard .fc-chips .chip{flex:none}
   .filtercard .fcpages{display:none}
 }
+
+/* ===== إجراءات سريعة في صف الليد ===== */
+.whead,.wrow{grid-template-columns:minmax(190px,1.35fr) 132px minmax(150px,1.2fr) minmax(112px,.9fr) minmax(124px,1fr) minmax(112px,.85fr) 92px 212px}
+.wnote{display:block;font-size:10.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:210px}
+.ph2{appearance:none;border:1px solid #E2E6EB;background:#F7F8FA;color:var(--muted);height:18px;padding:0 5px;border-radius:5px;
+  font-size:9.5px;margin-inline-start:5px;cursor:pointer;vertical-align:middle}
+.ph2:hover{border-color:#C9D8E8;color:var(--primary)}
+.qk{appearance:none;height:26px;padding:0 9px;border-radius:7px;font:inherit;font-size:11px;font-weight:600;cursor:pointer;
+  border:1px solid transparent;transition:.14s var(--ease);white-space:nowrap}
+.qk.ok{background:#E9F5EE;color:#22684A;border-color:#CFE8DA}
+.qk.ok:hover{background:#D9EEE2;border-color:#B9DEC9}
+.qk.no{background:#FBEDED;color:#8E3B3B;border-color:#F1D6D6}
+.qk.no:hover{background:#F7DEDE;border-color:#EBC3C3}
+.qk.go{background:#2B5C8A;color:#fff;border-color:#2B5C8A}
+.qk.go:hover{background:#24507A}
+.actsheet{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:4px 0 14px}
+.actsheet button{appearance:none;font:inherit;font-size:12px;color:var(--ink2);background:#fff;border:1px solid #E2E6EB;
+  border-radius:9px;padding:10px 11px;text-align:start;cursor:pointer;transition:.14s var(--ease)}
+.actsheet button:hover{background:#F7F9FB;border-color:#C9D8E8;color:var(--primary)}
+@media(max-width:1339px){
+  .whead,.wrow{grid-template-columns:minmax(170px,1.35fr) 126px minmax(150px,1.2fr) minmax(124px,1fr) minmax(112px,.9fr) 92px 206px}
+}
+@media(max-width:1099px){
+  .whead,.wrow{grid-template-columns:minmax(160px,1.4fr) 124px minmax(140px,1.1fr) 88px 200px}
+}
+.wnm .wtx .wsub{white-space:nowrap;overflow:hidden}
+.wnote{flex:1 1 auto;min-width:0;max-width:none}
+.dsel{height:28px;font-size:11px;padding:0 6px;min-width:96px}
+.quick .q{white-space:nowrap}
+.quick{gap:6px}
+.quick .q{flex-direction:row;gap:6px;font-size:12px;padding:0 8px;min-width:0;overflow:hidden}
+.quick .q svg{flex:none;width:15px;height:15px}
