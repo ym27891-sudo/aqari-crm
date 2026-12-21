@@ -1,7 +1,7 @@
 /* عقاري CRM — تطبيق تجريبي بالكامل (بيانات وهمية) */
 (function () {
   'use strict';
-  var KEY = 'aqari_crm_v3', UKEY = 'aqari_crm_user';
+  var KEY = 'aqari_crm_v4', UKEY = 'aqari_crm_user';
   var DB = null, ME = null;
 
   /* ---------- storage ---------- */
@@ -66,6 +66,7 @@
     if (ME.role === 'leader') return DB.leads.filter(function (l) { return userOf(l.ownerId).team === ME.team; });
     return DB.leads.filter(function (l) { return l.ownerId === ME.id; });
   }
+  function unassigned() { return DB.leads.filter(function (l) { return !l.ownerId; }); }
   function canSee(lead) { return scope().some(function (l) { return l.id === lead.id; }); }
   function scopedUsers() {
     if (ME.role === 'manager') return DB.users.filter(function (u) { return u.role !== 'manager'; });
@@ -245,7 +246,7 @@
     monthAr: monthAr, monthShort: monthShort, weekdayAr: weekdayAr,
     roleName: roleName, initials: initials, fmtDate: fmtDate, fmtTime: fmtTime, relDay: relDay, dayName: dayName,
     money: money, moneyFull: moneyFull, esc: esc, nowISO: nowISO, overdue: overdue, todayEnd: todayEnd,
-    scope: scope, canSee: canSee, scopedUsers: scopedUsers, scopedDeals: scopedDeals,
+    scope: scope, unassigned: unassigned, canSee: canSee, scopedUsers: scopedUsers, scopedDeals: scopedDeals,
     myNotifs: myNotifs, unread: unread, pushNotif: pushNotif, runRules: runRules,
     toast: toast, openModal: openModal, closeModal: closeModal,
     shell: shell, dueCount: dueCount, go: go, parseHash: parseHash
