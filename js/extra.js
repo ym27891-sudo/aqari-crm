@@ -515,6 +515,8 @@ var TTN = { call: 'مكالمة', whatsapp: 'واتساب', visit: 'معاينة
         '<div class="xsub"><span>' + A.esc(u.name) + '</span><span>' + A.esc(t.source) + '</span><span class="num"># ' + A.esc(t.id.replace('tk', '')) + '</span></div></div>' +
         '<div class="xacts">' +
         (t.done ? '<span class="badge b-won">خلصت</span>' : '<button class="btn primary xfu" data-act="task-done" data-id="' + t.id + '">تم</button>') +
+        (t.done ? '' : '<button class="qk ok" data-act="qk" data-v="answered" data-id="' + t.leadId + '" title="رد">رد</button>' +
+          '<button class="qk no" data-act="qk" data-v="noans" data-id="' + t.leadId + '" title="مردش">مردش</button>') +
         '<button class="xico y" data-act="call" data-phone="' + A.esc((A.leadOf(t.leadId) || {}).phone || '') + '">' + ICON.phone + '</button>' +
         '<button class="xico p" data-act="wa" data-phone="' + A.esc((A.leadOf(t.leadId) || {}).phone || '') + '">' + ICON.chat + '</button>' +
         '<button class="xico g" data-act="open" data-id="' + t.leadId + '">' + ICON.cal + '</button>' +
