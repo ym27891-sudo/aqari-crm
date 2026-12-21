@@ -258,7 +258,12 @@
             '<div class="xp-img" style="background-image:url(\'' + PIMG[(p.code.charCodeAt(p.code.length - 1) || 0) % PIMG.length] + '\')"><span class="xp-badge">' + A.esc(pvName(p.status)) + '</span></div>' +
           '</div>' +
           '<div class="xp-foot"><span class="mut">آخر تحديث: ' + A.fmtDate(p.createdAt) + '</span>' +
-            '<div class="xp-btns"><button class="btn sm primary">عرض الوحدة</button><button class="btn sm">تم التحديث</button><button class="btn sm">⋯</button></div>' +
+            '<div class="xp-btns">' +
+              '<select class="sel sm" data-act="pstat" data-id="' + p.id + '" title="حالة الوحدة">' + AVAIL.filter(function (a) { return a[0] !== 'all'; }).map(function (a) {
+                return '<option value="' + a[0] + '"' + (p.status === a[0] ? ' selected' : '') + '>' + a[1] + '</option>';
+              }).join('') + '</select>' +
+              '<button class="btn sm primary" data-act="popen" data-id="' + p.id + '">عرض الوحدة</button>' +
+              '<button class="btn sm" data-act="pmore" data-id="' + p.id + '" title="كل الإجراءات">⋯</button></div>' +
           '</div>' +
         '</div>';
       }).join('') + '</div>';
@@ -274,6 +279,25 @@
         }).join('') + '</tbody></table></div></div>';
     }
     return A.shell('العقارات', 'المخزون العقاري', head, 'properties');
+  }
+
+  function propLeads(p) {
+    var ls = A.scope().filter(function (l) { return l.project === p.project && A.statusOf(l.status).kind === 'open'; })
+      .sort(function (a, b) { return (b.rating || 0) - (a.rating || 0); }).slice(0, 6);
+    if (!ls.length) return '<div class="secttl"><div class="a">عملاء مهتمين بالمشروع</div></div><div class="card"><div class="empty sm">مفيش عملاء مفتوحين على المشروع ده</div></div>';
+    return '<div class="secttl"><div class="a">عملاء مهتمين بالمشروع <span class="num muted">' + ls.length + '</span></div></div>' +
+      '<div class="fulist tight">' + ls.map(function (l) {
+        return '<div class="furow">' +
+          '<div class="fu-l"><button class="fu-nm" data-act="open" data-id="' + l.id + '">' + A.esc(l.name) + '</button>' + window.Views.statusBadge(l.status) +
+            '<div class="fu-meta"><span>' + A.esc(l.interest || '') + '</span><span class="sep">·</span><span>' + A.esc(A.userOf(l.ownerId) ? A.userOf(l.ownerId).name : '—') + '</span>' +
+            (l.rating ? '<span class="sep">·</span><span class="num">' + l.rating.toFixed(1) + '</span>' : '') + '</div></div>' +
+          '<div class="fu-ph"><span class="num">' + A.esc(l.phone) + '</span>' +
+            '<button class="ibtn" data-act="call" data-phone="' + A.esc(l.phone) + '" title="اتصال">' + ICON.phone + '</button>' +
+            '<button class="ibtn" data-act="wa" data-phone="' + A.esc(l.phone) + '" title="واتساب">' + ICON.chat + '</button></div>' +
+          '<div class="fu-act"><button class="qk ok" data-act="qk" data-v="answered" data-id="' + l.id + '">رد</button>' +
+            '<button class="qk no" data-act="qk" data-v="noans" data-id="' + l.id + '">مردش</button>' +
+            '<button class="ibtn" data-act="more" data-id="' + l.id + '" title="كل الإجراءات">⋯</button></div></div>';
+      }).join('') + '</div>';
   }
 
   function viewProperty(id) {
@@ -302,7 +326,16 @@
       '<div class="card"><div class="grid2">' + row('الوسيط', A.esc(b ? b.name : '—')) +
       row('نسبة العمولة', b ? '<span class="num">' + b.commission + '%</span>' : '—') +
       row('المنشئ', A.esc(userNm(p.creatorId))) + '</div></div>' +
-      '<div class="btnrow" style="margin-top:12px"><button class="btn" data-act="go" data-go="#/properties">رجوع للعقارات</button></div>';
+      '<div class="btnrow propact" style="margin-top:12px">' +
+      '<select class="sel" data-act="pstat" data-id="' + p.id + '">' + AVAIL.filter(function (a) { return a[0] !== 'all'; }).map(function (a) {
+        return '<option value="' + a[0] + '"' + (p.status === a[0] ? ' selected' : '') + '>حالة الوحدة: ' + a[1] + '</option>';
+      }).join('') + '</select>' +
+      '<button class="btn primary" data-act="preq" data-id="' + p.id + '">طلب معاينة</button>' +
+      '<button class="btn" data-act="pshare" data-id="' + p.id + '">' + ICON.chat + ' مشاركة واتساب</button>' +
+      '<button class="btn" data-act="pcopy" data-id="' + p.id + '">نسخ الكود</button>' +
+      '<button class="btn" data-act="pmore" data-id="' + p.id + '">كل الإجراءات</button>' +
+      '<button class="btn" data-act="go" data-go="#/properties">رجوع للعقارات</button></div>' + propLeads(p) +
+      '';
     return A.shell('كارت الوحدة', p.project, body, 'properties');
   }
 
@@ -317,11 +350,13 @@
       }).join('') + '</div>' +
       '<div class="secttl"><div class="a"><span class="num">' + list.length + '</span> وسيط</div></div>' +
       '<div class="card" style="padding:0;overflow:hidden"><div class="tblwrap"><table class="tbl"><thead><tr>' +
-      '<th style="padding-right:12px">الاسم</th><th>النوع</th><th class="n">العمولة</th><th>المالك</th><th>المنشئ</th><th class="n">صفقات</th><th class="n">تاريخ</th></tr></thead><tbody>' +
+      '<th style="padding-right:12px">الاسم</th><th>النوع</th><th class="n">العمولة</th><th>المالك</th><th>المنشئ</th><th class="n">صفقات</th><th class="n">تاريخ</th><th class="ta-e">تواصل</th></tr></thead><tbody>' +
       list.map(function (b) {
         return '<tr><td class="who" style="padding-right:12px">' + A.esc(b.name) + '<div class="mut num">' + A.esc(b.phone) + '</div></td>' +
           '<td>' + (b.kind === 'office' ? 'مكتب' : 'فريلانسر') + '</td><td class="n">' + b.commission + '%</td>' +
-          '<td>' + A.esc(userNm(b.ownerId)) + '</td><td>' + A.esc(userNm(b.creatorId)) + '</td><td class="n">' + b.deals + '</td><td class="n">' + A.fmtDate(b.createdAt) + '</td></tr>';
+          '<td>' + A.esc(userNm(b.ownerId)) + '</td><td>' + A.esc(userNm(b.creatorId)) + '</td><td class="n">' + b.deals + '</td><td class="n">' + A.fmtDate(b.createdAt) + '</td>' +
+          '<td class="ta-e"><button class="ibtn" data-act="call" data-phone="' + A.esc(b.phone) + '" title="اتصال">' + ICON.phone + '</button>' +
+          '<button class="ibtn" data-act="wa" data-phone="' + A.esc(b.phone) + '" title="واتساب">' + ICON.chat + '</button></td></tr>';
       }).join('') + '</tbody></table></div></div>';
     return A.shell('الوسطاء', 'شبكة الوسطاء', head, 'brokers');
   }
@@ -343,14 +378,20 @@
       '<div class="secttl"><div class="a"><span class="num">' + list.length + '</span> مستند</div></div>' +
       '<div class="scrollhint">اسحب الجدول أفقيًا لعرض باقي الأعمدة</div>' +
       '<div class="card" style="padding:0;overflow:hidden"><div class="tblwrap"><table class="tbl"><thead><tr>' +
-      '<th style="padding-right:12px">المستند</th><th>الليد</th><th>الحالة</th><th>بواسطة</th><th class="n">التقديم</th><th class="n">المراجعة</th><th>ملاحظة</th></tr></thead><tbody>' +
+      '<th style="padding-right:12px">المستند</th><th>الليد</th><th>الحالة</th><th>بواسطة</th><th class="n">التقديم</th><th class="n">المراجعة</th><th>ملاحظة</th><th class="ta-e">إجراء</th></tr></thead><tbody>' +
       (list.length ? list.map(function (d) {
+        var open = d.status === 'submitted' || d.status === 'pending';
         return '<tr><td class="who" style="padding-right:12px">' + A.esc(d.name) + '</td>' +
           '<td><span data-act="open" data-id="' + d.leadId + '" style="cursor:pointer">' + A.esc(d.leadName) + '</span></td>' +
           '<td><span class="badge ' + DC[d.status] + '">' + DN[d.status] + '</span></td>' +
           '<td>' + A.esc(userNm(d.by)) + '</td><td class="n">' + A.fmtDate(d.submittedAt) + '</td>' +
-          '<td class="n">' + (d.reviewedAt ? A.fmtDate(d.reviewedAt) : '—') + '</td><td class="mut">' + A.esc(d.note || '—') + '</td></tr>';
-      }).join('') : '<tr><td colspan="7" class="empty">مفيش مستندات هنا</td></tr>') + '</tbody></table></div></div>';
+          '<td class="n">' + (d.reviewedAt ? A.fmtDate(d.reviewedAt) : '—') + '</td><td class="mut">' + A.esc(d.note || '—') + '</td>' +
+          '<td class="ta-e">' + (open
+            ? '<button class="qk ok" data-act="docact" data-v="approved" data-id="' + d.id + '">موافقة</button>' +
+              '<button class="qk no" data-act="docact" data-v="rejected" data-id="' + d.id + '">رفض</button>'
+            : '<button class="ibtn" data-act="docact" data-v="pending" data-id="' + d.id + '" title="رجّعها للمراجعة">↺</button>') +
+          '</td></tr>';
+      }).join('') : '<tr><td colspan="8" class="empty">مفيش مستندات هنا</td></tr>') + '</tbody></table></div></div>';
     return A.shell('المستندات', 'التقديمات والموافقات', head, 'documents');
   }
 
@@ -378,9 +419,15 @@
         return ds.length ? (ds.reduce(function (a, b) { return a + b; }, 0) / ds.length).toFixed(1) : '0';
       })() + '</div></div>' +
       '<div class="kpi"><div class="k">زيارات ميدانية</div><div class="v num">' + list.filter(function (c) { return c.note; }).length + '</div></div></div>' +
-      '<div class="chips" style="margin-top:10px">' + [['today', 'اليوم'], ['all', 'كل السجلات']].map(function (c) {
+      '<div class="wbar" style="margin-top:10px"><div class="chips">' + [['today', 'اليوم'], ['all', 'كل السجلات']].map(function (c) {
         return '<button class="chip ' + (S.ciRange === c[0] ? 'on' : '') + '" data-act="cirange" data-v="' + c[0] + '">' + c[1] + '</button>';
       }).join('') + '</div>' +
+      (function () {
+        var mine = list.filter(function (c) { return c.userId === A.ME.id; })[0];
+        return mine && !mine.outAt
+          ? '<button class="btn sm primary" data-act="ciout">تسجيل انصرافي</button>'
+          : '<button class="btn sm primary" data-act="ciin">تسجيل حضوري</button>';
+      })() + '</div>' +
       '<div class="card" style="padding:0;overflow:hidden;margin-top:8px"><div class="tblwrap"><table class="tbl keephead"><thead><tr>' +
       '<th style="padding-right:12px">الموظف</th><th class="n">الدخول</th><th class="n">الانصراف</th><th class="n">المدة</th><th>ملاحظة</th></tr></thead><tbody>' +
       list.map(function (c) {
@@ -527,38 +574,65 @@ var TTN = { call: 'مكالمة', whatsapp: 'واتساب', visit: 'معاينة
 
   /* ---------- التقويم ---------- */
   function viewCalendar() {
-    var all = (A.DB.events || []).slice().sort(function (a, b) { return new Date(a.startAt) - new Date(b.startAt); });
+    var sc = S.calScope || (A.ME.role === 'manager' ? 'team' : 'mine');
+    var tp = S.calType || 'all';
+    var allEv = (A.DB.events || []).filter(function (e) { return sc === 'team' || e.ownerId === A.ME.id; });
+    var all = allEv.filter(function (e) { return tp === 'all' || e.type === tp; }).sort(function (a, b) { return new Date(a.startAt) - new Date(b.startAt); });
     var base = S.calDate ? new Date(S.calDate) : new Date();
-    var head = '<div class="wbar"><div class="seg">' +
+    var iso = base.getFullYear() + '-' + ni(base.getMonth() + 1) + '-' + ni(base.getDate());
+    var types = [['all', 'الكل']].concat(Object.keys(TTN).map(function (k) { return [k, TTN[k]]; }));
+
+    var head = '<div class="wbar calbar"><div class="seg">' +
       [['day', 'يوم'], ['week', 'أسبوع'], ['list', 'قائمة']].map(function (c) {
         return '<button class="' + (S.calView === c[0] ? 'on' : '') + '" data-act="calview" data-v="' + c[0] + '">' + c[1] + '</button>';
       }).join('') + '</div>' +
+      '<div class="seg"><button class="' + (sc === 'mine' ? 'on' : '') + '" data-act="calscope" data-v="mine">أنا</button>' +
+        '<button class="' + (sc === 'team' ? 'on' : '') + '" data-act="calscope" data-v="team">فريقي</button></div>' +
       '<div class="calnav"><button class="btn sm" data-act="calnav" data-v="-1">‹</button>' +
-      '<span class="num" style="font-size:11.5px;font-weight:600">' + A.fmtDate(base.toISOString()) + '</span>' +
+      '<button class="btn sm" data-act="caltoday">اليوم</button>' +
+      '<input class="sel num" type="date" value="' + iso + '" data-act="caldate">' +
       '<button class="btn sm" data-act="calnav" data-v="1">›</button></div>' +
-      '<button class="btn sm primary" data-act="ev-new">+ حدث جديد</button></div>';
+      '<button class="btn sm primary" data-act="ev-new">+ حدث جديد</button></div>' +
+      '<div class="chips calmix">' + types.map(function (c) {
+        return '<button class="chip ' + (tp === c[0] ? 'on' : '') + '" data-act="caltype" data-v="' + c[0] + '">' + c[1] + '</button>';
+      }).join('') + '</div>';
 
     function evRow(e) {
-      return '<div class="evrow"><div class="tm num">' + A.fmtTime(e.startAt) + '</div>' +
+      var l = e.leadId ? A.leadOf(e.leadId) : null;
+      return '<div class="evrow" data-act="evopen" data-id="' + e.id + '">' +
+        '<div class="tm num">' + A.fmtTime(e.startAt) + '</div>' +
         '<div class="bd"><div class="t">' + A.esc(e.title) + '</div>' +
-        '<div class="m">' + A.esc(e.leadName) + ' · ' + A.esc(e.place) + ' · ' + (TTN[e.type] || e.type) + '</div></div>' +
-        '<div class="ow">' + A.esc(userNm(e.ownerId)) + '</div></div>';
+        '<div class="m">' + A.esc(e.leadName || '—') + ' · ' + A.esc(e.place || '') + ' · ' + (TTN[e.type] || e.type) + '</div></div>' +
+        '<div class="ow">' + A.esc(userNm(e.ownerId)) + '</div>' +
+        '<div class="evq">' + (l ? '<button class="qk ok" data-act="qk" data-v="answered" data-id="' + l.id + '">رد</button>' +
+          '<button class="qk no" data-act="qk" data-v="noans" data-id="' + l.id + '">مردش</button>' +
+          '<button class="ibtn" data-act="call" data-phone="' + A.esc(l.phone) + '" title="اتصال">' + ICON.phone + '</button>' +
+          '<button class="ibtn" data-act="wa" data-phone="' + A.esc(l.phone) + '" title="واتساب">' + ICON.chat + '</button>' : '') + '</div></div>';
     }
     function sameDay(a, b) { return new Date(a).toDateString() === new Date(b).toDateString(); }
+    function byDay(arr) {
+      var out = '', last = '';
+      arr.forEach(function (e) {
+        var d = new Date(e.startAt), key = d.toDateString();
+        if (key !== last) { out += '<div class="evday">' + A.dayName(d) + ' <span class="num">' + d.getDate() + '/' + (d.getMonth() + 1) + '</span></div>'; last = key; }
+        out += evRow(e);
+      });
+      return out;
+    }
 
     if (S.calView === 'list') {
-      head += '<div class="card" style="padding:6px 12px">' + (all.length ? all.map(evRow).join('') : '<div class="empty">مفيش أحداث</div>') + '</div>';
+      head += '<div class="card" style="padding:6px 12px">' + (all.length ? byDay(all) : '<div class="empty">مفيش أحداث</div>') + '</div>';
     } else if (S.calView === 'day') {
       var dayList = all.filter(function (e) { return sameDay(e.startAt, base); });
       head += '<div class="secttl"><div class="a">' + A.dayName(base) + ' · <span class="num">' + dayList.length + '</span> حدث</div></div>' +
         '<div class="card" style="padding:6px 12px">' + (dayList.length ? dayList.map(evRow).join('') : '<div class="empty">مفيش أحداث في اليوم ده</div>') + '</div>';
     } else {
       var start = new Date(base); start.setDate(start.getDate() - start.getDay());
-      var days = []; for (var i = 0; i < 7; i++) { var d = new Date(start); d.setDate(start.getDate() + i); days.push(d); }
-      head += '<div class="wk">' + days.map(function (d) {
-        var dl = all.filter(function (e) { return sameDay(e.startAt, d); });
-        return '<div class="wd ' + (sameDay(d, new Date()) ? 'on' : '') + '"><div class="dh">' + A.dayName(d) + '<span class="num">' + d.getDate() + '</span></div>' +
-          dl.map(function (e) { return '<div class="wev num">' + A.fmtTime(e.startAt) + ' ' + A.esc(e.title) + '</div>'; }).join('') + '</div>';
+      var days = []; for (var i = 0; i < 7; i++) { var d2 = new Date(start); d2.setDate(start.getDate() + i); days.push(d2); }
+      head += '<div class="wk">' + days.map(function (d3) {
+        var dl = all.filter(function (e) { return sameDay(e.startAt, d3); });
+        return '<div class="wd ' + (sameDay(d3, new Date()) ? 'on' : '') + '"><div class="dh">' + A.dayName(d3) + '<span class="num">' + d3.getDate() + '</span></div>' +
+          dl.map(function (e) { return '<button class="wev num" data-act="evopen" data-id="' + e.id + '">' + A.fmtTime(e.startAt) + ' ' + A.esc(e.title) + '</button>'; }).join('') + '</div>';
       }).join('') + '</div>';
       var wkStart = days[0].getTime(), wkEnd = days[6].getTime() + 86400000;
       var wkList = all.filter(function (e) { var t2 = new Date(e.startAt).getTime(); return t2 >= wkStart && t2 < wkEnd; });
@@ -570,8 +644,30 @@ var TTN = { call: 'مكالمة', whatsapp: 'واتساب', visit: 'معاينة
 
   /* ---------- دردشة الفريق ---------- */
   function viewChat() {
+    var tab = S.chatTab || 'team';
+    var tabs = '<div class="wtabs"><button class="' + (tab === 'team' ? 'on' : '') + '" data-act="chattab" data-v="team">دردشة الفريق</button>' +
+      '<button class="' + (tab === 'clients' ? 'on' : '') + '" data-act="chattab" data-v="clients">عملاء للتواصل <span class="num">' +
+      A.scope().filter(function (l) { return A.statusOf(l.status).kind === 'open'; }).length + '</span></button></div>';
+    if (tab === 'clients') {
+      var ls = A.scope().filter(function (l) { return A.statusOf(l.status).kind === 'open'; })
+        .sort(function (a, b) { return (a.nextAt ? new Date(a.nextAt) : Infinity) - (b.nextAt ? new Date(b.nextAt) : Infinity); }).slice(0, 40);
+      var body = '<div class="chips" style="margin:0 0 8px"><span class="mut" style="font-size:11.5px">اضغط واتساب يفتح المحادثة، ورد/مردش بيسجلوا المكالمة والمتابعة</span></div>' +
+        '<div class="fulist">' + ls.map(function (l) {
+          return '<div class="furow">' +
+            '<div class="fu-l"><button class="fu-nm" data-act="open" data-id="' + l.id + '">' + A.esc(l.name) + '</button>' + window.Views.statusBadge(l.status) +
+              '<div class="fu-meta"><span>' + A.esc(l.project) + '</span><span class="sep">·</span><span>' + A.esc(l.interest || '') + '</span>' +
+              (l.nextAt ? '<span class="sep">·</span><span>' + A.relDay(l.nextAt) + '</span>' : '') + '</div></div>' +
+            '<div class="fu-ph"><span class="num">' + A.esc(l.phone) + '</span>' +
+              '<button class="ibtn" data-act="call" data-phone="' + A.esc(l.phone) + '" title="اتصال">' + ICON.phone + '</button>' +
+              '<button class="ibtn" data-act="wa" data-phone="' + A.esc(l.phone) + '" title="واتساب">' + ICON.chat + '</button></div>' +
+            '<div class="fu-act"><button class="qk ok" data-act="qk" data-v="answered" data-id="' + l.id + '">رد</button>' +
+              '<button class="qk no" data-act="qk" data-v="noans" data-id="' + l.id + '">مردش</button>' +
+              '<button class="ibtn" data-act="more" data-id="' + l.id + '" title="كل الإجراءات">⋯</button></div></div>';
+        }).join('') + '</div>';
+      return A.shell('الدردشة', 'تواصل داخلي ومحادثات العملاء', tabs + body, 'chat');
+    }
     var msgs = (A.DB.chat || []).slice().sort(function (a, b) { return new Date(a.at) - new Date(b.at); });
-    var head = '<div class="chatbox">' + msgs.map(function (m) {
+    var head = tabs + '<div class="chatbox">' + msgs.map(function (m) {
       var u = A.userOf(m.userId);
       var mine = m.userId === A.ME.id;
       return '<div class="msg ' + (mine ? 'me' : '') + '">' +
