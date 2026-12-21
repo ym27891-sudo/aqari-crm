@@ -1,7 +1,8 @@
 <!doctype html>
 <html dir="rtl" lang="ar">
 <head><meta charset="utf-8"><title>self test</title>
-<link rel="stylesheet" href="css/app.css?v=1"></head>
+<link rel="stylesheet" href="css/app.css?v=1">
+<link rel="stylesheet" href="css/premium.css?v=1"></head>
 <body>
 <div id="app"></div>
 <div id="modal-root"></div>
@@ -11,6 +12,7 @@
 <script src="js/app.js?v=1"></script>
 <script src="js/views.js?v=1"></script>
 <script src="js/extra.js?v=1"></script>
+<script src="js/analytics.js?v=1"></script>
 <script src="js/actions.js?v=1"></script>
 <script>
 (function(){
@@ -89,6 +91,36 @@
       ok('closing pushed notifications', A.DB.notifications.length>notifBefore, (A.DB.notifications.length-notifBefore));
 
       // notifications
+      // analytics + audit (new)
+      A.go('#/analytics');
+      ok('analytics renders 5 kpis', qa('.ank').length===5, qa('.ank').length);
+      ok('analytics trend chart', qa('.anchart').length>=1);
+      ok('analytics source bars', qa('.anbar').length>=5, qa('.anbar').length);
+      ok('analytics funnel 9 steps', qa('.anstep').length===9, qa('.anstep').length);
+      ok('analytics team heat cells', qa('.anheat td').length>=35, qa('.anheat td').length);
+      click('[data-act="anp"][data-v="month"]');
+      ok('analytics period switch', text().indexOf('آخر 6 شهور')>=0);
+      click('[data-act="anp"][data-v="day"]');
+      ok('analytics daily buckets 14', qa('.anchart .axis').length>=10);
+      A.go('#/audit');
+      ok('audit rows render', qa('.aurow').length>0, qa('.aurow').length);
+      ok('audit day groups', qa('.auday').length>0, qa('.auday').length);
+      var auAll = qa('.aurow').length;
+      click('[data-act="autype"][data-v="visit"]');
+      var onlyVisit = qa('.aurow .aubadge').every(function(b){ return b.textContent.indexOf('معاينة')>=0; });
+      ok('audit type filter narrows', qa('.aurow').length < auAll && onlyVisit, auAll+' -> '+qa('.aurow').length);
+      click('[data-act="autype"][data-v="all"]');
+      ok('audit filter reset', qa('.aurow').length===auAll);
+      A.go('#/dash');
+      ok('no quick tour button', text().indexOf('جولة سريعة')<0);
+      ok('analytics first in rail', qa('.rail-top .rlink')[0].getAttribute('data-go')==='#/analytics');
+      ok('documents last in rail', qa('.rail-bot .rlink').pop().getAttribute('data-go')==='#/documents');
+      ok('footer help links removed', text().indexOf('مركز المساعدة')<0 && text().indexOf('بوابة الدعم')<0);
+      ok('footer keeps terms', q('.ft') && q('.ft').textContent.indexOf('الشروط')>=0 && q('.ft').textContent.indexOf('الخصوصية')>=0);
+      ok('search starts collapsed', q('.tnsearch.open')===null);
+      click('[data-act="tsearch"]');
+      ok('search expands on click', q('.tnsearch.open')!==null);
+
       A.go('#/notifications');
       var un = A.myNotifs().filter(function(n){return !n.read;}).length;
       ok('unread notifications exist', un>0, un);
