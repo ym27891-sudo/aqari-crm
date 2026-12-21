@@ -446,6 +446,43 @@
       ok('analytics funnel clickable', qa('.anstep[data-act="wstage"]').length>0, qa('.anstep[data-act="wstage"]').length);
       A.go('#/workspace');
 
+      // ---- الشاشات الباقية: جديد / إشعارات / فريق / حالات / مزيد ----
+      A.go('#/new');
+      ok('new lead has save-again', !!q('[data-act="save-lead-again"]'));
+      var exPhone = A.DB.leads[0].phone;
+      var pi = q('#f-phone'); pi.value = exPhone; pi.dispatchEvent(new Event('input',{bubbles:true}));
+      ok('duplicate phone hint shows', (q('#f-phone-hint').textContent||'').indexOf('موجود')>=0, q('#f-phone-hint').textContent);
+      var freshPhone = '010' + String(Date.now()).slice(-8);
+      while (A.DB.leads.some(function(l){return l.phone===freshPhone;})) { freshPhone = '010' + String(Date.now()+7).slice(-8); }
+      q('#f-name').value = 'عميل اختبار'; q('#f-phone').value = freshPhone;
+      q('#f-phone').dispatchEvent(new Event('input',{bubbles:true}));
+      ok('fresh phone shows ok hint', (q('#f-phone-hint').textContent||'').indexOf('تمام')>=0, q('#f-phone-hint').textContent);
+      var lB = A.DB.leads.length;
+      click('[data-act="save-lead-again"]');
+      ok('save and add another keeps page', location.hash.indexOf('/new')>=0, location.hash);
+      ok('save and add another created lead', A.DB.leads.length===lB+1, A.DB.leads.length);
+
+      A.go('#/notifications');
+      ok('notifications filter chips', qa('[data-act="nftab"]').length===2, qa('[data-act="nftab"]').length);
+      var allN = qa('.nlist .ni').length;
+      click('[data-act="nftab"][data-v="unread"]');
+      ok('unread filter narrows list', qa('.nlist .ni').length<=allN, qa('.nlist .ni').length+'/'+allN);
+
+      A.go('#/team');
+      ok('team rows have actions', qa('[data-act="team-open"]').length>0, qa('[data-act="team-open"]').length);
+      A.go('#/statuses');
+      ok('status counts clickable', qa('.lnk[data-act="wstage"]').length>0, qa('.lnk[data-act="wstage"]').length);
+      A.go('#/more');
+      ok('more screen shows counts', qa('.dl .v b.num').length>0, qa('.dl .v b.num').length);
+      A.go('#/settings');
+      ok('settings save button', !!q('[data-act="save-settings"]'));
+      ok('settings export/import buttons', !!q('[data-act="export-json"]') && !!q('#json-file'));
+      A.go('#/profile');
+      ok('profile save button', !!q('[data-act="pf-save"]'));
+      A.go('#/import');
+      ok('import screen has file picker + template', !!q('#imp-file') && !!q('[data-act="template"]'));
+      A.go('#/workspace');
+
     }catch(e){ fail++; out.push('ERROR '+e.message+'\n'+e.stack); }
     out.unshift((fail? 'FAILED '+fail : 'ALL PASS '+pass)+' (pass '+pass+', fail '+fail+')');
     document.getElementById('out').textContent = out.join('\n');
