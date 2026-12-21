@@ -29,13 +29,13 @@
       localStorage.clear();
       A.DB = A.clone(window.CRM_SEED); A.save(); A.ME=null;
       location.hash='#/login'; A.go('#/login');
-      ok('seed leads = 113', A.DB.leads.length===113, A.DB.leads.length);
+      ok('seed leads = 120', A.DB.leads.length===120, A.DB.leads.length);
       ok('login screen shows 6 users', qa('.ucard').length===6, qa('.ucard').length);
 
       // login as manager (u1)
       click('.ucard',0);
-      ok('manager sees all leads', A.scope().length===113, A.scope().length);
-      function rowCount(){ return qa('tr[data-act="open"]').length || qa('.lrow').length; }
+      ok('manager sees all leads', A.scope().length===120, A.scope().length);
+      function rowCount(){ return qa('.wlist .wrow').length || qa('.clist .ccard').length || qa('.rows .lrow').length; }
       ok('workspace rows rendered', rowCount()>0, rowCount());
       var rowsShown = rowCount();
 
@@ -249,6 +249,73 @@
       ok('advanced has due-type group', text().indexOf('نوع الاستحقاق')>=0);
       ok('advanced has last-activity group', text().indexOf('مدة آخر نشاط')>=0);
       click('[data-act="adv-close"]');
+
+
+      // ---- v2: التوزيع والتفاعل ----
+      A.go('#/workspace');
+      var un = A.DB.leads.filter(function(l){return !l.ownerId;}).length;
+      ok('unassigned leads = 7', un===7, un);
+      ok('unassigned alert visible', qa('.ualert').length===1);
+      click('.ualert button');
+      ok('unassigned filter lists them', rowCount()===Math.min(un,25), rowCount()+' vs '+un);
+      ok('unassigned badge rendered', qa('.wlist .unb').length===un, qa('.wlist .unb').length);
+      var distBtn = q('.wlist [data-act="dist"]');
+      ok('distribute button present', !!distBtn);
+      distBtn.click();
+      ok('dist modal open', document.getElementById('modal-root').classList.contains('on'));
+      ok('dist modal has employee select', qa('#m-owner option').length>=4, qa('#m-owner option').length);
+      var targetUid = q('#m-owner').value;
+      var beforeActs = A.DB.activities.length;
+      click('[data-act="save-dist"]');
+      ok('dist modal closes', !document.getElementById('modal-root').classList.contains('on'));
+      ok('lead assigned to chosen user', A.DB.leads.filter(function(l){return l.ownerId===targetUid;}).length>0);
+      ok('assignment activity logged', A.DB.activities.length>beforeActs && A.DB.activities[A.DB.activities.length-1].type==='assign');
+      ok('unassigned count drops', A.DB.leads.filter(function(l){return !l.ownerId;}).length===un-1, A.DB.leads.filter(function(l){return !l.ownerId;}).length);
+      A.state.au={who:'all',type:'all',n:60}; A.go('#/audit');
+      ok('audit shows distribution row', qa('.aurow .aub-assign').length>0, qa('.aurow .aub-assign').length);
+
+      // ---- v2: تفاعل اللوحة ----
+      A.go('#/dash');
+      ok('stage cards are buttons', qa('button.dxst').length===16, qa('button.dxst').length);
+      click('.dxst[data-v="interest"]');
+      ok('stage card opens filtered workspace', location.hash.indexOf('workspace')>-1 && qa('.fbanner').length===1);
+      ok('banner shows count', (q('.fbanner .fbc b')||{textContent:''}).textContent===''+Math.min(A.scope().filter(function(l){return l.status==='interest';}).length,25), (q('.fbanner .fbc b')||{textContent:''}).textContent);
+      click('.fbanner [data-act="adv-clear-all"]');
+      ok('cancel filter clears banner', qa('.fbanner').length===0);
+      A.go('#/dash');
+      ok('dash chips are buttons', qa('.dxchips button').length===4, qa('.dxchips button').length);
+      click('.dxchips [data-v="new"]');
+      ok('new-clients chip opens workspace sorted new', location.hash.indexOf('workspace')>-1 && A.state.sort==='new');
+      A.go('#/dash');
+      click('.dxleg [data-v="call"]');
+      ok('activity legend opens audit', location.hash.indexOf('audit')>-1 && A.state.au.type==='call');
+      A.state.au={who:'all',type:'all',n:40};
+      A.go('#/dash');
+      click('.dxp[data-act="team-open"]');
+      ok('leaderboard row opens owner filter', location.hash.indexOf('workspace')>-1 && A.state.adv.owner.length===1);
+      A.go('#/dash');
+      var evrow = q('.dxev[data-act="open"]');
+      ok('agenda rows clickable', !!evrow);
+      evrow.click();
+      ok('agenda row opens lead', location.hash.indexOf('#/lead/')===0, location.hash);
+
+      // ---- v2: الصفقات ----
+      A.go('#/deals');
+      ok('deals has 5 kpis', qa('.dpk').length===5, qa('.dpk').length);
+      ok('deals board has 5 columns', qa('.dcol').length===5, qa('.dcol').length);
+      var dealCards = qa('.ddeal').length;
+      ok('deal cards rendered', dealCards>0, dealCards);
+      click('[data-act="dview"][data-v="table"]');
+      var dRows = qa('.dtablecard tbody tr').length;
+      ok('deals table rows', dRows===A.scopedDeals().length, dRows);
+      var nm = (q('.dtablecard tbody tr .dtc b')||{textContent:'x'}).textContent.split(' ')[0];
+      setv('#dq', nm); q('#dq').dispatchEvent(new Event('input',{bubbles:true}));
+      ok('deal search narrows', qa('.dtablecard tbody tr').length>0 && qa('.dtablecard tbody tr').length<dRows, qa('.dtablecard tbody tr').length);
+      setv('#dq', 'zzzz'); q('#dq').dispatchEvent(new Event('input',{bubbles:true}));
+      ok('deal empty state explains', qa('.dempty').length===1 && text().indexOf('امسح البحث')>=0);
+      click('.dempty [data-act="dreset"]');
+      ok('deal reset restores rows', qa('.dtablecard tbody tr').length===dRows, qa('.dtablecard tbody tr').length);
+      A.state.dview='board';
 
       A.go('#/notifications');
       ok('notifications list renders', qa('.nlist .ni').length>0, qa('.nlist .ni').length);
