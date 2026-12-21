@@ -185,10 +185,45 @@
     l.updatedAt = new Date().toISOString();
     A.save(); A.closeModal(); render(); A.toast('اتحفظت البيانات');
   }
+  function resetAdv() {
+    A.state.adv = { status: [], owner: [], source: [], project: [], interest: [], tag: [], city: [], creator: [], campaign: [], quality: [], ctype: [], category: [], rating: 0, period: 'all', activity: 'all', due: 'all', flags: {} };
+  }
+  function openDist(leadId) {
+    var l = A.leadOf(leadId); if (!l) return;
+    var us = A.scopedUsers().filter(function (u) { return u.role !== 'manager'; });
+    if (!us.length) { A.toast('مفيش موظفين متاحين للتوزيع'); return; }
+    var load = {};
+    us.forEach(function (u) { load[u.id] = A.DB.leads.filter(function (x) { return x.ownerId === u.id; }).length; });
+    A.openModal('<h3>توزيع الليد على موظف</h3>' +
+      '<div class="sub">' + A.esc(l.name) + ' · ' + A.esc(l.source) + ' · ' + A.esc(l.project) + '</div>' +
+      '<div class="distbox"><div><span class="k">المصدر</span><span class="v">' + A.esc(l.source) + '</span></div>' +
+      '<div><span class="k">الحملة</span><span class="v">' + A.esc(l.campaign || '—') + '</span></div>' +
+      '<div><span class="k">الاهتمام</span><span class="v">' + A.esc(l.interest) + '</span></div>' +
+      '<div><span class="k">الميزانية</span><span class="v num">' + A.moneyFull(l.budget) + '</span></div>' +
+      '<div><span class="k">وارد بتاريخ</span><span class="v num">' + A.fmtDate(l.createdAt) + '</span></div>' +
+      '<div><span class="k">الحالة الحالية</span><span class="v">' + A.esc(A.statusOf(l.status).name) + ' — غير موزّع</span></div></div>' +
+      '<div class="field"><label>الموظف *</label><select id="m-owner">' + us.map(function (u) {
+        return '<option value="' + u.id + '">' + A.esc(u.name) + ' — ' + A.roleName(u.role) + ' · ' + load[u.id] + ' ليد شغال عليه</option>';
+      }).join('') + '</select></div>' +
+      '<div class="field"><label>ملاحظة للموظف (اختياري)</label><input id="m-note" placeholder="مثال: عميل جاد ومحتاج مكالمة النهاردة"></div>' +
+      '<div class="foot"><button class="btn" data-act="close-modal">إلغاء</button><button class="btn primary" data-act="save-dist" data-id="' + l.id + '">توزيع</button></div>');
+  }
+  function saveDist(leadId) {
+    var l = A.leadOf(leadId); if (!l) return;
+    var oid = val('m-owner');
+    if (!oid) { A.toast('اختار موظف'); return; }
+    var at = new Date().toISOString(), note = val('m-note');
+    var u = A.userOf(oid);
+    l.ownerId = oid; l.updatedAt = at;
+    l.tags = (l.tags || []).filter(function (t) { return t !== 'وارد جديد'; });
+    A.DB.activities.push({ id: 'A' + Date.now(), leadId: l.id, type: 'assign', at: at, by: A.ME.id, text: 'توزيع: غير موزّع ← ' + u.name + (note ? ' — ' + note : '') });
+    A.pushNotif(oid, 'assign', 'ليد جديد اتوزّع عليك — ' + l.name, (note || ('من ' + A.ME.name + ' · ' + l.source)), l.id);
+    A.save(); A.closeModal(); render(); A.toast('اتوزّع على ' + u.name);
+  }
   function openAssign(leadId) {
     var l = A.leadOf(leadId); if (!l) return;
     var us = A.scopedUsers().filter(function (u) { return u.role !== 'manager'; });
-    A.openModal('<h3>تعيين لموظف</h3><div class="sub">' + A.esc(l.name) + ' · المسؤول الحالي: ' + A.esc(A.userOf(l.ownerId).name) + '</div>' +
+    A.openModal('<h3>تعيين لموظف</h3><div class="sub">' + A.esc(l.name) + ' · المسؤول الحالي: ' + A.esc(l.ownerId ? A.userOf(l.ownerId).name : 'غير موزّع') + '</div>' +
       '<div class="field"><label>الموظف</label><select id="m-owner">' + us.map(function (u) {
         return '<option value="' + u.id + '"' + (u.id === l.ownerId ? ' selected' : '') + '>' + A.esc(u.name) + '</option>';
       }).join('') + '</select></div>' +
@@ -378,7 +413,12 @@
         window.open('https://wa.me/20' + p.replace(/^0/, ''), '_blank');
         break;
       }
-      case 'filter': A.state.filter = t.getAttribute('data-f'); render(); break;
+      case 'filter': {
+        var ff = t.getAttribute('data-f');
+        if (ff === 'unassigned') resetAdv();
+        A.state.filter = ff; A.state.page = 1; render(); break;
+      }
+      case 'dreset': A.state.dq = ''; A.state.dealFilter = 'all'; render(); break;
       case 'clear-q': A.state.q = ''; render(); break;
       case 'dxteam': A.state.dxTeam = t.getAttribute('data-v'); render(); break;
       case 'anp': A.state.anp = t.getAttribute('data-v'); render(); break;
@@ -394,6 +434,13 @@
       case 'edit': openEdit(id); break;
       case 'assign': openAssign(id); break;
       case 'stage': openStage(id); break;
+      case 'dist': openDist(id); break;
+      case 'save-dist': saveDist(id); break;
+      case 'audit-type': A.state.au = { who: 'all', type: t.getAttribute('data-v') || 'all', n: 40 }; A.go('#/audit'); break;
+      case 'wsort': resetAdv(); A.state.filter = 'all'; A.state.q = ''; A.state.sort = t.getAttribute('data-v') || 'new'; A.state.page = 1; A.go('#/workspace'); break;
+      case 'wstage': resetAdv(); A.state.adv.status = [t.getAttribute('data-v')]; A.state.filter = 'all'; A.state.page = 1; A.go('#/workspace'); break;
+      case 'team-open': resetAdv(); A.state.adv.owner = [t.getAttribute('data-v')]; A.state.filter = 'all'; A.state.page = 1; A.go('#/workspace'); break;
+      case 'adv-clear-all': resetAdv(); A.state.filter = 'all'; A.state.page = 1; render(); break;
       case 'close': openClose(id); break;
       case 'close-modal': A.closeModal(); break;
       case 'save-log': saveLog(id); break;
@@ -433,7 +480,7 @@
       case 'docst': A.Extra.state.docStatus = t.getAttribute('data-v'); render(); break;
       case 'cirange': A.Extra.state.ciRange = t.getAttribute('data-v'); render(); break;
       case 'taskf': A.Extra.state.taskFilter = t.getAttribute('data-v'); render(); break;
-      case 'tasksel': A.Extra.state[{ type: 'taskType', who: 'taskWho' }[t.getAttribute('data-k')]] = t.value; render(); break;
+      case 'tasksel': A.Extra.state[{ type: 'taskType', who: 'taskWho' }[t.getAttribute('data-k')]] = (t.value || t.getAttribute('data-v')); render(); break;
       case 'task-done': {
         var tk = (A.DB.tasks || []).filter(function (x) { return x.id === id; })[0];
         if (tk) { tk.done = true; A.save(); render(); A.toast('المهمة اتقفلت'); }
@@ -547,7 +594,8 @@
       case 'dview': A.state.dview = t.getAttribute('data-v'); render(); break;
       case 'dashtab': A.state.dashTab = t.getAttribute('data-v'); render(); break;
       case 'stage-open': {
-        A.state.adv = { status: [t.getAttribute('data-v')], owner: [], source: [], project: [], interest: [], tag: [], rating: 0, period: 'all', flags: {} };
+        resetAdv();
+        A.state.adv.status = [t.getAttribute('data-v')];
         A.state.filter = 'all'; A.state.page = 1; A.go('#/workspace'); break;
       }
       case 'save-lead': saveLead(); break;
@@ -587,6 +635,14 @@
       render();
       var q = document.getElementById('q');
       if (q) { q.focus(); try { q.setSelectionRange(pos, pos); } catch (err) { } }
+    }
+    if (t && t.getAttribute && t.getAttribute('data-act') === 'dq') {
+      A.state.dq = t.value;
+      var dpos = t.selectionStart;
+      render();
+      var dq = document.getElementById('dq');
+      if (dq) { dq.focus(); try { dq.setSelectionRange(dpos, dpos); } catch (err) { } }
+      return;
     }
     if (t && t.getAttribute && t.getAttribute('data-act') === 'auwho') {
       A.state.au = A.state.au || { who: 'all', type: 'all', n: 40 }; A.state.au.who = t.value; A.state.au.n = 40; render(); return;
