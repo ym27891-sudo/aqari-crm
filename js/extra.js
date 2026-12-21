@@ -350,11 +350,11 @@
       }).join('') + '</div>' +
       '<div class="secttl"><div class="a"><span class="num">' + list.length + '</span> وسيط</div></div>' +
       '<div class="card" style="padding:0;overflow:hidden"><div class="tblwrap"><table class="tbl"><thead><tr>' +
-      '<th style="padding-right:12px">الاسم</th><th>النوع</th><th class="n">العمولة</th><th>المالك</th><th>المنشئ</th><th class="n">صفقات</th><th class="n">تاريخ</th><th class="ta-e">تواصل</th></tr></thead><tbody>' +
+      '<th style="padding-right:12px">الاسم</th><th>النوع</th><th class="n">العمولة</th><th>المالك</th><th class="n">صفقات</th><th class="n">آخر تحديث</th><th class="ta-e">تواصل</th></tr></thead><tbody>' +
       list.map(function (b) {
         return '<tr><td class="who" style="padding-right:12px">' + A.esc(b.name) + '<div class="mut num">' + A.esc(b.phone) + '</div></td>' +
           '<td>' + (b.kind === 'office' ? 'مكتب' : 'فريلانسر') + '</td><td class="n">' + b.commission + '%</td>' +
-          '<td>' + A.esc(userNm(b.ownerId)) + '</td><td>' + A.esc(userNm(b.creatorId)) + '</td><td class="n">' + b.deals + '</td><td class="n">' + A.fmtDate(b.createdAt) + '</td>' +
+          '<td>' + A.esc(userNm(b.ownerId)) + '</td><td class="n">' + b.deals + '</td><td class="n">' + A.fmtDate(b.createdAt) + '</td>' +
           '<td class="ta-e"><button class="ibtn" data-act="call" data-phone="' + A.esc(b.phone) + '" title="اتصال">' + ICON.phone + '</button>' +
           '<button class="ibtn" data-act="wa" data-phone="' + A.esc(b.phone) + '" title="واتساب">' + ICON.chat + '</button></td></tr>';
       }).join('') + '</tbody></table></div></div>';
@@ -378,20 +378,20 @@
       '<div class="secttl"><div class="a"><span class="num">' + list.length + '</span> مستند</div></div>' +
       '<div class="scrollhint">اسحب الجدول أفقيًا لعرض باقي الأعمدة</div>' +
       '<div class="card" style="padding:0;overflow:hidden"><div class="tblwrap"><table class="tbl"><thead><tr>' +
-      '<th style="padding-right:12px">المستند</th><th>الليد</th><th>الحالة</th><th>بواسطة</th><th class="n">التقديم</th><th class="n">المراجعة</th><th>ملاحظة</th><th class="ta-e">إجراء</th></tr></thead><tbody>' +
+      '<th style="padding-right:12px">المستند</th><th>الليد</th><th>الحالة</th><th class="n">التقديم</th><th class="n">المراجعة</th><th>ملاحظة</th><th class="ta-e">إجراء</th></tr></thead><tbody>' +
       (list.length ? list.map(function (d) {
         var open = d.status === 'submitted' || d.status === 'pending';
         return '<tr><td class="who" style="padding-right:12px">' + A.esc(d.name) + '</td>' +
           '<td><span data-act="open" data-id="' + d.leadId + '" style="cursor:pointer">' + A.esc(d.leadName) + '</span></td>' +
           '<td><span class="badge ' + DC[d.status] + '">' + DN[d.status] + '</span></td>' +
-          '<td>' + A.esc(userNm(d.by)) + '</td><td class="n">' + A.fmtDate(d.submittedAt) + '</td>' +
+          '<td class="n">' + A.fmtDate(d.submittedAt) + '</td>' +
           '<td class="n">' + (d.reviewedAt ? A.fmtDate(d.reviewedAt) : '—') + '</td><td class="mut">' + A.esc(d.note || '—') + '</td>' +
           '<td class="ta-e">' + (open
             ? '<button class="qk ok" data-act="docact" data-v="approved" data-id="' + d.id + '">موافقة</button>' +
               '<button class="qk no" data-act="docact" data-v="rejected" data-id="' + d.id + '">رفض</button>'
             : '<button class="ibtn" data-act="docact" data-v="pending" data-id="' + d.id + '" title="رجّعها للمراجعة">↺</button>') +
           '</td></tr>';
-      }).join('') : '<tr><td colspan="8" class="empty">مفيش مستندات هنا</td></tr>') + '</tbody></table></div></div>';
+      }).join('') : '<tr><td colspan="7" class="empty">مفيش مستندات هنا</td></tr>') + '</tbody></table></div></div>';
     return A.shell('المستندات', 'التقديمات والموافقات', head, 'documents');
   }
 
@@ -452,7 +452,7 @@
         var KN = { open: 'مفتوح', won: 'مقفول', lost: 'مرفوض' };
         return '<tr><td class="who" style="padding-right:12px">' + A.esc(s.name) + '</td>' +
           '<td><span class="badge ' + (s.kind === 'won' ? 'b-won' : s.kind === 'lost' ? 'b-lost' : 'b-follow') + '">' + KN[s.kind] + '</span></td>' +
-          '<td class="n">' + n + '</td>' +
+          '<td class="n"><button class="lnk num" data-act="wstage" data-v="' + s.id + '" title="اعرض ليدز الحالة دي">' + n + '</button></td>' +
           '<td class="n">' + (A.ME.role === 'manager' ? '<button class="btn sm" data-act="st-edit" data-id="' + s.id + '">تعديل</button>' : '—') + '</td></tr>';
       }).join('') + '</tbody></table></div></div>' +
       (A.ME.role === 'manager' ? '<div class="btnrow" style="margin-top:11px"><button class="btn primary" data-act="st-new">+ حالة جديدة</button></div>' : '');
@@ -697,13 +697,17 @@ var TTN = { call: 'مكالمة', whatsapp: 'واتساب', visit: 'معاينة
       '<div class="kpi"><div class="k">إجمالي الهدف</div><div class="v num">' + (users.reduce(function (s, u) { return s + (u.target || 0); }, 0) / 1e6).toFixed(1) + '</div><div class="d">مليون ج.م</div></div></div>' +
       '<div class="secttl"><div class="a">المستخدمون</div></div>' +
       '<div class="card" style="padding:0;overflow:hidden"><div class="tblwrap"><table class="tbl keephead"><thead><tr>' +
-      '<th style="padding-right:12px">الموظف</th><th>الدور</th><th>الفريق</th><th class="n">الهدف</th><th class="n">ليدز</th><th class="n">صفقات</th><th class="n">نقاط</th></tr></thead><tbody>' +
+      '<th style="padding-right:12px">الموظف</th><th>الدور</th><th class="n">الهدف</th><th class="n">ليدز</th><th class="n">صفقات</th><th class="n">نقاط</th><th class="ta-e">إجراء</th></tr></thead><tbody>' +
       users.map(function (u) {
         var st = window.Views.statsFor(u.id);
         return '<tr><td class="who" style="padding-right:12px">' + A.esc(u.name) + '<div class="mut num">' + A.esc(u.phone || '') + '</div></td>' +
-          '<td>' + A.roleName(u.role) + '</td><td>' + (u.team ? (u.team === 'A' ? 'فريق ١' : 'فريق ٢') : '—') + '</td>' +
+          '<td>' + A.roleName(u.role) + (u.team ? ' · ' + (u.team === 'A' ? 'فريق ١' : 'فريق ٢') : '') + '</td>' +
           '<td class="n">' + (u.target ? (u.target / 1e6).toFixed(1) + ' م' : '—') + '</td>' +
-          '<td class="n">' + st.leads + '</td><td class="n">' + st.deals + '</td><td class="n">' + st.points + '</td></tr>';
+          '<td class="n">' + st.leads + '</td><td class="n">' + st.deals + '</td><td class="n">' + st.points + '</td>' +
+          '<td class="ta-e"><button class="btn sm" data-act="team-open" data-v="' + u.id + '">ليدزه</button>' +
+          (u.phone ? '<button class="ibtn" data-act="call" data-phone="' + A.esc(u.phone) + '" title="اتصال">' + ICON.phone + '</button>' +
+            '<button class="ibtn" data-act="wa" data-phone="' + A.esc(u.phone) + '" title="واتساب">' + ICON.chat + '</button>' : '') +
+          '</td></tr>';
       }).join('') + '</tbody></table></div></div>' +
       '<div class="secttl"><div class="a">مصفوفة الصلاحيات</div></div>' +
       '<div class="card" style="padding:0;overflow:hidden"><div class="tblwrap"><table class="tbl keephead"><thead><tr>' +
@@ -726,10 +730,23 @@ var TTN = { call: 'مكالمة', whatsapp: 'واتساب', visit: 'معاينة
       ['#/notifications', 'الإشعارات', 'bell'], ['#/import', 'إضافة / استيراد', 'doc'], ['#/settings', 'الإعدادات', 'gear'],
       ['#/profile', 'حسابي', 'user']
     ];
+    var cnt = {};
+    cnt['#/followups'] = A.scope().filter(function (l) { return l.nextAt && A.statusOf(l.status).kind === 'open'; }).length;
+    cnt['#/deals'] = A.scopedDeals().length;
+    cnt['#/properties'] = (A.DB.properties || []).length;
+    cnt['#/brokers'] = (A.DB.brokers || []).length;
+    cnt['#/documents'] = (A.DB.documents || []).length;
+    cnt['#/checkins'] = (A.DB.checkins || []).length;
+    cnt['#/tasks'] = (A.DB.tasks || []).length;
+    cnt['#/calendar'] = (A.DB.events || []).length;
+    cnt['#/chat'] = (A.DB.chat || []).length;
+    cnt['#/team'] = A.DB.users.length;
+    cnt['#/statuses'] = A.DB.statuses.length;
+    cnt['#/notifications'] = A.myNotifs().filter(function (n) { return !n.read; }).length;
     var body = '<div class="card" style="padding:0;overflow:hidden">' + items.map(function (it) {
       return '<button class="dl" style="width:100%;background:none;border:0;cursor:pointer;padding:13px;text-align:right;border-bottom:1px solid var(--line2)" data-act="go" data-go="' + it[0] + '">' +
         '<span class="k" style="display:flex;align-items:center;gap:8px;color:var(--ink);font-size:12.5px">' + ICON[it[2]] + it[1] + '</span>' +
-        '<span class="v muted">›</span></button>';
+        '<span class="v muted">' + (cnt[it[0]] ? '<b class="num">' + cnt[it[0]] + '</b>' : '') + '<i class="chev"></i></span></button>';
     }).join('') + '</div>';
     return A.shell('المزيد', 'كل الشاشات', body, 'more');
   }
