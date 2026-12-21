@@ -253,10 +253,12 @@
       '<div class="foot"><button class="btn" data-act="close-modal">إغلاق</button></div>');
   }
 
+  var PROP_STATUS_AR = { available: 'متاحة', rented: 'مؤجرة', sold: 'مباعة', reserved: 'محجوزة', blocked: 'محجوب' };
   function propStat(id, v) {
     var p = propById(id); if (!p) return;
     p.status = v; p.updatedAt = new Date().toISOString();
-    A.save(); render(); A.toast('حالة الوحدة بقت ' + v);
+    A.save(); render();
+    A.toast('حالة الوحدة بقت ' + (PROP_STATUS_AR[v] || v));
   }
   function propCopy(id) {
     var p = propById(id); if (!p) return;
@@ -429,7 +431,7 @@
   }
 
   /* ---------- new lead ---------- */
-  function saveLead() {
+  function saveLead(again) {
     var name = val('f-name'), phone = val('f-phone');
     if (!name) { A.toast('الاسم مطلوب'); return; }
     if (!/^01\d{9}$/.test(phone)) { A.toast('الرقم لازم يبدأ بـ 01 ويكون 11 رقم'); return; }
@@ -447,7 +449,9 @@
     A.DB.leads.push(l);
     A.DB.activities.push({ id: 'A' + Date.now(), leadId: l.id, type: 'create', at: at, by: A.ME.id, text: 'تم إنشاء الليد من ' + l.source });
     if (l.ownerId !== A.ME.id) A.pushNotif(l.ownerId, 'assign', 'تعيين جديد — ' + l.name, 'ليد جديد اتحول لك من ' + A.ME.name, l.id);
-    A.save(); A.go('#/lead/' + l.id); A.toast('اتضاف الليد');
+    A.save();
+    if (again) { render(); A.toast('اتضاف ' + l.name + ' — جاهز للي بعده'); }
+    else { A.go('#/lead/' + l.id); A.toast('اتضاف الليد'); }
   }
 
   /* ---------- import ---------- */
@@ -767,7 +771,9 @@
         A.state.adv.status = [t.getAttribute('data-v')];
         A.state.filter = 'all'; A.state.page = 1; A.go('#/workspace'); break;
       }
-      case 'save-lead': saveLead(); break;
+      case 'save-lead': saveLead(false); break;
+      case 'save-lead-again': saveLead(true); break;
+      case 'nftab': A.state.nfTab = t.getAttribute('data-v'); render(); break;
       case 'do-import': doImport(); break;
       case 'clear-import': A.state.importRows = null; render(); break;
       case 'template': template(); break;
@@ -838,6 +844,16 @@
       if (location.hash.indexOf('workspace') < 0) { location.hash = '#/workspace'; }
       else { render(); var g = document.getElementById('gq'); if (g) { g.focus(); } }
       return;
+    }
+    if (t && t.id === 'f-phone') {
+      var hintEl = document.getElementById('f-phone-hint');
+      if (hintEl) {
+        var v = (t.value || '').replace(/\D/g, '');
+        var dup = v.length >= 8 ? A.DB.leads.filter(function (l) { return l.phone === v || l.phone2 === v; })[0] : null;
+        hintEl.innerHTML = !v ? '' : dup
+          ? '<span class="late">الرقم ده موجود عند ' + A.esc(dup.name) + '</span> <button class="lnk" data-act="open" data-id="' + dup.id + '">افتحه</button>'
+          : (/^01\d{9}$/.test(v) ? '<span class="ok">الرقم تمام ومش مكرر</span>' : '<span class="mut">لسه ناقص أرقام</span>');
+      }
     }
     if (t && t.getAttribute && t.getAttribute('data-act') === 'fuq') {
       A.state.fuQ = t.value;
