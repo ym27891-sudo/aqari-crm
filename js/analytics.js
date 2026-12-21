@@ -192,7 +192,7 @@
         var c = idx[f[0]] || 0, prev = i ? (idx[FUNNEL[i - 1][0]] || 0) : c;
         var step = i ? An.pct(c, prev) : 100;
         var w = Math.max(6, An.pct(c, idx['new'] || 1));
-        return '<div class="anstep"><span class="sn">' + f[1] + '</span>' +
+        return '<div class="anstep" data-act="wstage" data-v="' + f[0] + '" style="cursor:pointer" title="اعرض ليدز مرحلة ' + f[1] + '"><span class="sn">' + f[1] + '</span>' +
           '<span class="sb"><i style="width:' + w + '%"></i><b class="num">' + c + '</b></span>' +
           '<span class="cv num">' + (i ? '<b>' + step + '%</b> تحويل' : 'البداية') + '</span></div>';
       }).join('') + '</div></div>';
@@ -217,7 +217,7 @@
       '<div class="tblwrap" style="margin:12px -18px -16px"><table class="tbl keephead"><thead><tr>' +
       '<th>الموظف</th><th class="n">ليدز</th><th class="n">مكالمات</th><th class="n">واتساب</th><th class="n">زيارات</th><th class="n">مقفول</th><th class="n">التحويل</th></tr></thead><tbody>' +
       rows.map(function (r) {
-        return '<tr><td class="who"><div class="who2"><span class="av sm">' + A.esc(A.initials(r.u.name)) + '</span>' +
+        return '<tr data-act="team-open" data-v="' + r.u.id + '" style="cursor:pointer" title="ليدز ' + A.esc(r.u.name) + '"><td class="who"><div class="who2"><span class="av sm">' + A.esc(A.initials(r.u.name)) + '</span>' +
           '<span class="nm2">' + A.esc(r.u.name) + '<i class="mut">' + A.esc(A.roleName(r.u.role)) + '</i></span></div></td>' +
           '<td class="n num">' + r.leads + '</td><td class="n num">' + r.calls + '</td><td class="n num">' + r.wa + '</td>' +
           '<td class="n num">' + r.vis + '</td><td class="n num">' + r.won + '</td><td class="n num">' + r.conv + '%</td></tr>';
@@ -310,7 +310,9 @@
       dayRows += '<div class="aurow"><span class="tm num">' + A.fmtTime(a.at) + '</span>' +
         '<span class="who"><span class="av">' + A.esc(A.initials(u.name)) + '</span><b>' + A.esc(u.name) + '</b></span>' +
         '<span class="act"><span class="aubadge ' + (CLS[a.type] || 'aub-note') + '"><i></i>' + (TN[a.type] || a.type) + '</span></span>' +
-        '<span class="tg"><a data-act="go" data-go="#/lead/' + A.esc(l.id) + '">' + A.esc(l.name) + '</a></span>' +
+        '<span class="tg"><a data-act="go" data-go="#/lead/' + A.esc(l.id) + '">' + A.esc(l.name) + '</a>' +
+          (l.phone ? '<button class="ibtn xs" data-act="call" data-phone="' + A.esc(l.phone) + '" title="اتصال">' + A.ICON.phone + '</button>' +
+            '<button class="ibtn xs" data-act="wa" data-phone="' + A.esc(l.phone) + '" title="واتساب">' + A.ICON.chat + '</button>' : '') + '</span>' +
         '<span class="dt">' + A.esc(txt) + '</span></div>';
     });
     flush();
