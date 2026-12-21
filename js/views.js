@@ -473,32 +473,53 @@
 
   /* ---------- follow-ups ---------- */
   function viewFollowups() {
-    var list = A.scope().filter(function (l) { return l.nextAt && A.statusOf(l.status).kind === 'open'; });
+    var st = A.state;
+    var all = A.scope().filter(function (l) { return l.nextAt && A.statusOf(l.status).kind === 'open'; });
     var now = Date.now(), end = A.todayEnd(), tom = end + 86400000;
-    var g = { late: [], today: [], tom: [], later: [] };
-    list.forEach(function (l) {
-      var t = new Date(l.nextAt).getTime();
-      if (t < now) g.late.push(l); else if (t <= end) g.today.push(l); else if (t <= tom) g.tom.push(l); else g.later.push(l);
+    function bucket(l) { var t = new Date(l.nextAt).getTime(); return t < now ? 'late' : t <= end ? 'today' : t <= tom ? 'tom' : 'later'; }
+    var counts = { late: 0, today: 0, tom: 0, later: 0 };
+    all.forEach(function (l) { counts[bucket(l)]++; });
+    var tab = st.fuTab || 'all';
+    var q = (st.fuQ || '').toLowerCase();
+    var list = all.filter(function (l) {
+      if (tab !== 'all' && bucket(l) !== tab) return false;
+      if (q && (l.name + ' ' + l.phone + ' ' + l.project + ' ' + (l.interest || '')).toLowerCase().indexOf(q) < 0) return false;
+      return true;
     });
-    function block(title, arr, cls) {
-      if (!arr.length) return '';
-      arr.sort(function (a, b) { return new Date(a.nextAt) - new Date(b.nextAt); });
-      return '<div class="secttl"><div class="a">' + title + ' <span class="num" style="color:var(--muted)">' + arr.length + '</span></div></div>' +
-        '<div class="rows">' + arr.map(function (l) {
-          return '<div class="card" style="padding:11px 12px">' +
-            '<div class="ltop"><span class="lname" data-act="open" data-id="' + l.id + '" style="cursor:pointer">' + A.esc(l.name) + '</span>' + statusBadge(l.status) +
-            '<span class="rating ' + (cls === 'late' ? 'late' : '') + '">' + A.fmtTime(l.nextAt) + '</span></div>' +
-            '<div class="lmeta"><span>' + A.relDay(l.nextAt) + '</span><span class="sep">·</span><span>' + A.esc(l.project) + '</span>' +
-            '<span class="sep">·</span><span>أولوية ' + A.esc(l.nextPriority) + '</span><span class="sep">·</span><span class="who">' + A.esc(A.userOf(l.ownerId).name) + '</span></div>' +
-            '<div class="lacts">' +
-            '<button class="btn sm" data-act="call" data-phone="' + A.esc(l.phone) + '">' + ICON.phone + ' اتصال</button>' +
-            '<button class="btn sm" data-act="follow" data-id="' + l.id + '">تأجيل</button>' +
-            '<button class="btn sm primary" data-act="log" data-id="' + l.id + '">تم</button>' +
-            '</div></div>';
-        }).join('') + '</div>';
+    list.sort(function (a, b) { return new Date(a.nextAt) - new Date(b.nextAt); });
+
+    var chips = [['all', 'الكل', all.length], ['late', 'متأخرات', counts.late], ['today', 'النهاردة', counts.today], ['tom', 'بكرة', counts.tom], ['later', 'لاحقًا', counts.later]];
+    var head = '<div class="wbar fubar"><div class="chips">' + chips.map(function (c) {
+      return '<button class="chip ' + (tab === c[0] ? 'on' : '') + '" data-act="futab" data-v="' + c[0] + '">' + c[1] + ' <span class="num">' + c[2] + '</span></button>';
+    }).join('') + '</div>' +
+      '<div class="search">' + ICON.search + '<input id="fuq" placeholder="اسم أو رقم أو مشروع" value="' + A.esc(st.fuQ || '') + '" data-act="fuq"></div></div>';
+
+    function row(l) {
+      var u = A.userOf(l.ownerId);
+      var b = bucket(l);
+      return '<div class="furow ' + b + '">' +
+        '<div class="fu-l">' +
+          '<button class="fu-nm" data-act="open" data-id="' + l.id + '">' + A.esc(l.name) + '</button>' + statusBadge(l.status) +
+          '<div class="fu-meta"><span class="' + (b === 'late' ? 'late-t' : '') + '">' + A.relDay(l.nextAt) + ' · <span class="num">' + A.fmtTime(l.nextAt) + '</span></span>' +
+            '<span class="sep">·</span><span>' + A.esc(l.project) + '</span>' +
+            '<span class="sep">·</span><span>أولوية ' + A.esc(l.nextPriority || 'متوسطة') + '</span>' +
+            '<span class="sep">·</span><span>' + A.esc(u ? u.name : '—') + '</span>' +
+            '<span class="sep">·</span><span>' + A.esc(l.source) + '</span></div>' +
+          (l.lastNote ? '<div class="fu-note">' + A.esc(l.lastNote) + '</div>' : '') +
+        '</div>' +
+        '<div class="fu-ph"><span class="num">' + A.esc(l.phone) + '</span>' +
+          '<button class="ibtn" data-act="call" data-phone="' + A.esc(l.phone) + '" title="اتصال">' + ICON.phone + '</button>' +
+          '<button class="ibtn" data-act="wa" data-phone="' + A.esc(l.phone) + '" title="واتساب">' + ICON.chat + '</button></div>' +
+        '<div class="fu-act">' +
+          '<button class="qk ok" data-act="qk" data-v="answered" data-id="' + l.id + '" title="رد — يسجل مكالمة والمتابعة بكرة">رد</button>' +
+          '<button class="qk no" data-act="qk" data-v="noans" data-id="' + l.id + '" title="مردش — المتابعة بعد 3 ساعات">مردش</button>' +
+          '<button class="btn sm" data-act="follow" data-id="' + l.id + '">تأجيل</button>' +
+          '<button class="btn sm primary" data-act="log" data-id="' + l.id + '">تم</button>' +
+          '<button class="ibtn" data-act="more" data-id="' + l.id + '" title="كل الإجراءات">⋯</button>' +
+        '</div></div>';
     }
-    var body = block('متأخرة', g.late, 'late') + block('النهاردة', g.today) + block('بكرة', g.tom) + block('بعد كده', g.later);
-    if (!body) body = '<div class="empty">مفيش متابعات مفتوحة. تمام كده.</div>';
+    var body = head + (list.length ? '<div class="fulist">' + list.map(row).join('') + '</div>' : '<div class="empty">مفيش متابعات في الفلتر ده. جرّب «الكل».</div>');
+    body += '<div class="fufoot muted">«رد» أو «مردش» بيسجلوا مكالمة ويحددوا المتابعة الجاية لوحدهم. عندك <span class="num">' + all.length + '</span> متابعة مفتوحة.</div>';
     return A.shell('المتابعات', 'شغل النهاردة', body, 'followups');
   }
 
@@ -929,6 +950,25 @@
               '<button type="button" data-act="wstage" data-v="interest">العملاء المحتملون</button></div></div>' +
         '</div>' +
       '</div>';
+    var tEnd = A.todayEnd();
+    var tList = leads.filter(function (l) { return l.nextAt && new Date(l.nextAt).getTime() <= tEnd && A.statusOf(l.status).kind === 'open'; })
+      .sort(function (a, b) { return new Date(a.nextAt) - new Date(b.nextAt); }).slice(0, 5);
+    var tStrip = '<div class="dxcard dx-today card" style="margin-top:12px">' +
+      '<div class="dxcard-h">متابعات النهاردة واللي فاتت <span class="num muted">' + tList.length + '</span>' +
+        '<button class="b" data-act="go" data-go="#/followups">الكل</button></div>' +
+      (tList.length ? '<div class="fulist tight">' + tList.map(function (l) {
+        return '<div class="furow">' +
+          '<div class="fu-l"><button class="fu-nm" data-act="open" data-id="' + l.id + '">' + A.esc(l.name) + '</button>' + statusBadge(l.status) +
+            '<div class="fu-meta"><span class="' + (new Date(l.nextAt).getTime() < Date.now() ? 'late-t' : '') + '">' + A.relDay(l.nextAt) + ' · <span class="num">' + A.fmtTime(l.nextAt) + '</span></span>' +
+            '<span class="sep">·</span><span>' + A.esc(l.project) + '</span></div></div>' +
+          '<div class="fu-ph"><span class="num">' + A.esc(l.phone) + '</span>' +
+            '<button class="ibtn" data-act="call" data-phone="' + A.esc(l.phone) + '" title="اتصال">' + ICON.phone + '</button>' +
+            '<button class="ibtn" data-act="wa" data-phone="' + A.esc(l.phone) + '" title="واتساب">' + ICON.chat + '</button></div>' +
+          '<div class="fu-act"><button class="qk ok" data-act="qk" data-v="answered" data-id="' + l.id + '">رد</button>' +
+            '<button class="qk no" data-act="qk" data-v="noans" data-id="' + l.id + '">مردش</button>' +
+            '<button class="ibtn" data-act="more" data-id="' + l.id + '" title="كل الإجراءات">⋯</button></div></div>';
+      }).join('') + '</div>' : '<div class="empty sm">مفيش متابعات مستحقة النهاردة</div>') + '</div>';
+    body += tStrip;
     return A.shell('لوحة التحكم', A.ME.role === 'manager' ? 'كل الفريق' : A.ME.role === 'leader' ? 'فريقي' : 'أرقامي', body, 'dash');
   }
 
@@ -969,11 +1009,22 @@
       '<div class="card" style="padding:0;overflow:hidden"><div class="tblwrap"><table class="tbl keephead" style="min-width:560px"><thead><tr>' +
       '<th style="padding-right:12px">الموظف</th><th class="n">ليدز</th><th class="n">مكالمات</th><th class="n">واتساب</th><th class="n">معاينات</th><th class="n">صفقات</th><th class="n">القيمة</th><th class="n">تحويل</th><th class="n">أول رد (س)</th>' +
       '</tr></thead><tbody>' + rows.map(function (r) {
-        return '<tr><td class="who" style="padding-right:12px">' + A.esc(r.u.name) + '</td>' +
+        return '<tr data-act="team-open" data-v="' + r.u.id + '" style="cursor:pointer" title="اعرض ليدز ' + A.esc(r.u.name) + ' في مساحة العمل"><td class="who" style="padding-right:12px">' + A.esc(r.u.name) + '</td>' +
           '<td class="n">' + r.leads + '</td><td class="n">' + r.calls + '</td><td class="n">' + r.wa + '</td><td class="n">' + r.visits + '</td>' +
           '<td class="n">' + r.deals + '</td><td class="n">' + A.money(r.value) + ' م</td><td class="n">' + r.conv + '%</td><td class="n">' + r.resp + '</td></tr>';
-      }).join('') + '</tbody></table></div></div>' +
-      '<div class="btnrow" style="margin-top:11px"><button class="btn" data-act="export-rep">تصدير CSV</button></div>' +
+      }).join('') +
+        '<tr class="rep-tot"><td class="who" style="padding-right:12px">الإجمالي</td>' +
+        '<td class="n">' + rows.reduce(function (a, r) { return a + r.leads; }, 0) + '</td>' +
+        '<td class="n">' + rows.reduce(function (a, r) { return a + r.calls; }, 0) + '</td>' +
+        '<td class="n">' + rows.reduce(function (a, r) { return a + r.wa; }, 0) + '</td>' +
+        '<td class="n">' + rows.reduce(function (a, r) { return a + r.visits; }, 0) + '</td>' +
+        '<td class="n">' + rows.reduce(function (a, r) { return a + r.deals; }, 0) + '</td>' +
+        '<td class="n">' + A.money(rows.reduce(function (a, r) { return a + r.value; }, 0)) + ' م</td>' +
+        '<td class="n">—</td><td class="n">—</td></tr>' +
+        '</tbody></table></div></div>' +
+      '<div class="btnrow" style="margin-top:11px"><button class="btn" data-act="export-rep">تصدير CSV</button>' +
+      '<button class="btn" data-act="go" data-go="#/analytics">التحليلات</button>' +
+      '<button class="btn" data-act="go" data-go="#/audit">سجل النشاط</button></div>' +
       '<div class="secttl"><div class="a">حسب المشروع</div></div>' +
       '<div class="card" style="padding:0;overflow:hidden"><div class="tblwrap"><table class="tbl keephead"><thead><tr><th style="padding-right:12px">المشروع</th><th class="n">ليدز</th><th class="n">صفقات</th><th class="n">القيمة</th></tr></thead><tbody>' +
       A.DB.projects.map(function (p) {
