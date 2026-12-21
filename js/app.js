@@ -138,7 +138,7 @@
     { id: 'dash', t: 'اللوحة', icon: 'chart' },
     { id: 'workspace', t: 'مساحة العمل', icon: 'list' },
     { id: 'properties', t: 'العقارات', icon: 'home' },
-    { id: 'tasks', t: 'المهام', icon: 'case' },
+    { id: 'analytics', t: 'التحليلات', icon: 'chart' },
     { id: 'more', t: 'المزيد', icon: 'users' }
   ];
   var ICON = {
@@ -162,23 +162,27 @@
   };
   var TOPNAV = [
     { id: 'dash', t: 'لوحة التحكم', h: '#/dash', icon: 'home' },
+    { id: 'analytics', t: 'التحليلات', h: '#/analytics', icon: 'chart' },
     { id: 'workspace', t: 'مساحة العمل', h: '#/workspace', icon: 'list' },
     { id: 'deals', t: 'الصفقات', h: '#/deals', icon: 'case' },
     { id: 'properties', t: 'العقارات', h: '#/properties', icon: 'home' }
   ];
   var RAILNAV = [
+    { id: 'analytics', t: 'التحليلات', h: '#/analytics', icon: 'chart' },
+    { id: 'audit', t: 'سجل النشاط', h: '#/audit', icon: 'list' },
+    { id: 'workspace', t: 'مساحة العمل', h: '#/workspace', icon: 'filter' },
+    { id: 'tasks', t: 'المهام', h: '#/tasks', icon: 'case' },
+    { id: 'calendar', t: 'التقويم', h: '#/calendar', icon: 'cal' },
     { id: 'properties', t: 'العقارات', h: '#/properties', icon: 'home' },
     { id: 'brokers', t: 'الوسطاء', h: '#/brokers', icon: 'users' },
-    { id: 'documents', t: 'المستندات', h: '#/documents', icon: 'doc' },
-    { id: 'checkins', t: 'الحضور', h: '#/checkins', icon: 'cal' },
-    { id: 'tasks', t: 'المهام', h: '#/tasks', icon: 'list' },
-    { id: 'calendar', t: 'التقويم', h: '#/calendar', icon: 'cal' }
+    { id: 'checkins', t: 'الحضور', h: '#/checkins', icon: 'cal' }
   ];
   var RAILBOTTOM = [
     { id: 'reports', t: 'التقارير', h: '#/reports', icon: 'chart' },
     { id: 'team', t: 'الفريق والصلاحيات', h: '#/team', icon: 'users' },
     { id: 'settings', t: 'الإعدادات', h: '#/settings', icon: 'gear' },
-    { id: 'chat', t: 'دردشة الفريق', h: '#/chat', icon: 'chat' }
+    { id: 'chat', t: 'دردشة الفريق', h: '#/chat', icon: 'chat' },
+    { id: 'documents', t: 'المستندات', h: '#/documents', icon: 'doc' }
   ];
   function shell(title, eyebrow, body, activeTab) {
     var u = unread();
@@ -193,29 +197,28 @@
           '<button class="tnicon iconbtn" title="المهام" data-act="go" data-go="#/tasks">' + ICON.list + '</button>' +
           '<button class="tnicon iconbtn" title="إضافة" data-act="go" data-go="#/new">' + ICON.plus + '</button>' +
         '</div>' +
-        '<div class="gsearch tnsearch">' + ICON.search + '<input id="gq" placeholder="رقم الموبايل أو اسم العميل" data-act="gsearch"><span class="gs-hint num">مثال: 01XX XX XX XXX</span></div>' +
-        '<button class="tnquick" data-act="go" data-go="#/workspace">' + ICON.help + 'جولة سريعة</button>' +
+        '<div class="tnsearch" id="tnsearch"><button class="tnicon iconbtn tnsearch-btn" title="بحث" data-act="tsearch">' + ICON.search + '</button><input id="gq" placeholder="رقم الموبايل أو اسم العميل" data-act="gsearch"></div>' +
         '<nav class="tnlinks">' + TOPNAV.map(function (n) {
             return '<button class="tnlink' + (n.id === activeTab ? ' on' : '') + '" data-act="go" data-go="' + n.h + '">' + ICON[n.icon] + '<span>' + n.t + '</span></button>';
           }).join('') + '</nav>' +
       '</header>' +
       '<div class="appbody">' +
+        '<nav class="rail">' +
+          '<div class="rail-top">' + RAILNAV.map(function (n) {
+            return '<button class="rlink' + (n.id === activeTab ? ' on' : '') + '" title="' + n.t + '" aria-label="' + n.t + '" data-act="go" data-go="' + n.h + '">' + ICON[n.icon] + '</button>';
+          }).join('') + '</div>' +
+          '<div class="rail-bot">' + RAILBOTTOM.map(function (n) {
+            return '<button class="rlink' + (n.id === activeTab ? ' on' : '') + '" title="' + n.t + '" aria-label="' + n.t + '" data-act="go" data-go="' + n.h + '">' + ICON[n.icon] + '</button>';
+          }).join('') + '</div>' +
+        '</nav>' +
         '<main class="content">' +
           '<div class="crumb"><span data-act="go" data-go="#/dash">' + ICON.home + 'لوحة التحكم</span><i>›</i><b>' + esc(title) + '</b></div>' +
           '<div class="view">' + body + '</div>' +
           '<footer class="ft">' +
-            '<div class="ft-links"><span>مركز المساعدة</span><span>الشروط</span><span>الخصوصية</span><span>بوابة الدعم</span></div>' +
+            '<div class="ft-links"><span>الشروط</span><span>الخصوصية</span></div>' +
             '<div class="ft-c">عقاري CRM — نسخة تجريبية · بيانات وهمية</div>' +
           '</footer>' +
         '</main>' +
-        '<nav class="rail">' +
-          '<div class="rail-top">' + RAILNAV.map(function (n) {
-            return '<button class="rlink' + (n.id === activeTab ? ' on' : '') + '" title="' + n.t + '" data-act="go" data-go="' + n.h + '">' + ICON[n.icon] + '</button>';
-          }).join('') + '</div>' +
-          '<div class="rail-bot">' + RAILBOTTOM.map(function (n) {
-            return '<button class="rlink' + (n.id === activeTab ? ' on' : '') + '" title="' + n.t + '" data-act="go" data-go="' + n.h + '">' + ICON[n.icon] + '</button>';
-          }).join('') + '</div>' +
-        '</nav>' +
       '</div>' +
       '<nav class="tabbar">' + NAV.map(function (n) {
         return '<button class="tab ' + (n.id === activeTab ? 'on' : '') + '" data-act="go" data-go="#/' + n.id + '">' + ICON[n.icon] + n.t +
