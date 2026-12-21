@@ -755,7 +755,7 @@
     var msgs = acts.filter(function (a) { return a.type === 'whatsapp'; }).length;
 
     var cells = [
-      ['فرش ليد', byStatus['new'] || 0, totalL],
+      ['ليد جديد', byStatus['new'] || 0, totalL],
       ['لم يتم الرد', byStatus['noans'] || 0, totalL],
       ['متابعة', byStatus['follow'] || 0, totalL],
       ['مهتم', byStatus['interest'] || 0, totalL],
