@@ -529,7 +529,7 @@
     var body = '<div class="card">' +
       '<div class="field"><label>الاسم *</label><input id="f-name" placeholder="اسم العميل"></div>' +
       '<div class="grid2">' +
-      '<div class="field"><label>الرقم *</label><input id="f-phone" inputmode="numeric" placeholder="01xxxxxxxxx"></div>' +
+      '<div class="field"><label>الرقم *</label><input id="f-phone" inputmode="numeric" placeholder="01xxxxxxxxx" data-act="fphone"><div id="f-phone-hint" class="fhint"></div></div>' +
       '<div class="field"><label>رقم بديل</label><input id="f-phone2" inputmode="numeric"></div>' +
       '</div>' +
       '<div class="grid2">' +
@@ -544,6 +544,7 @@
       '<div class="field"><label>ملاحظة</label><textarea id="f-note" placeholder="إيه اللي العميل عايزه"></textarea></div>' +
       '<div class="field"><label>أول متابعة (اختياري — لو سبتها فاضية الليد هيظهر في «بدون متابعة»)</label><input id="f-next" type="datetime-local"></div>' +
       '<div class="btnrow"><button class="btn primary" data-act="save-lead">حفظ الليد</button>' +
+      '<button class="btn" data-act="save-lead-again">حفظ وإضافة تانية</button>' +
       '<button class="btn" data-act="go" data-go="#/workspace">إلغاء</button></div>' +
       '</div>' +
       '<div class="secttl"><div class="a">استيراد من إكسل</div></div>' +
@@ -1006,7 +1007,7 @@
     var body = '<div class="chips">' + [['month', 'هذا الشهر'], ['30', 'آخر 30 يوم'], ['all', 'كل الفترة']].map(function (c) {
       return '<button class="chip ' + (rep === c[0] ? 'on' : '') + '" data-act="rep" data-f="' + c[0] + '">' + c[1] + '</button>';
     }).join('') + '</div>' +
-      '<div class="card" style="padding:0;overflow:hidden"><div class="tblwrap"><table class="tbl keephead" style="min-width:560px"><thead><tr>' +
+      '<div class="card" style="padding:0;overflow:hidden"><div class="tblwrap"><table class="tbl keephead"><thead><tr>' +
       '<th style="padding-right:12px">الموظف</th><th class="n">ليدز</th><th class="n">مكالمات</th><th class="n">واتساب</th><th class="n">معاينات</th><th class="n">صفقات</th><th class="n">القيمة</th><th class="n">تحويل</th><th class="n">أول رد (س)</th>' +
       '</tr></thead><tbody>' + rows.map(function (r) {
         return '<tr data-act="team-open" data-v="' + r.u.id + '" style="cursor:pointer" title="اعرض ليدز ' + A.esc(r.u.name) + ' في مساحة العمل"><td class="who" style="padding-right:12px">' + A.esc(r.u.name) + '</td>' +
@@ -1040,13 +1041,17 @@
   function viewNotifications() {
     var list = A.myNotifs();
     var un = list.filter(function (n) { return !n.read; }).length;
-    var body = '<div class="secttl"><div class="a"><span class="num">' + un + '</span> غير مقروء من <span class="num">' + list.length + '</span></div>' +
-      (un ? '<button class="b" data-act="read-all">تحديد الكل كمقروء</button>' : '') + '</div>' +
-      (list.length ? '<div class="nlist">' + list.map(function (n) {
+    var nf = A.state.nfTab || 'all';
+    var shown = nf === 'unread' ? list.filter(function (n) { return !n.read; }) : list;
+    var body = '<div class="wbar"><div class="chips">' +
+      '<button class="chip ' + (nf === 'all' ? 'on' : '') + '" data-act="nftab" data-v="all">الكل <span class="num">' + list.length + '</span></button>' +
+      '<button class="chip ' + (nf === 'unread' ? 'on' : '') + '" data-act="nftab" data-v="unread">غير مقروء <span class="num">' + un + '</span></button></div>' +
+      (un ? '<button class="btn sm" data-act="read-all">تحديد الكل كمقروء</button>' : '') + '</div>' +
+      (shown.length ? '<div class="nlist">' + shown.map(function (n) {
         return '<div class="ni ' + (n.read ? 'read' : '') + '" data-act="notif" data-id="' + n.id + '">' +
           '<div class="dot"></div><div class="c"><div class="t">' + A.esc(n.title) + '</div><div class="b">' + A.esc(n.body) + '</div></div>' +
           '<div class="side"><div class="tm num">' + A.relDay(n.at) + ' ' + A.fmtTime(n.at) + '</div>' + (!n.read ? '<div class="go">افتح</div>' : '') + '</div></div>';
-      }).join('') + '</div>' : '<div class="empty">مفيش إشعارات</div>');
+      }).join('') + '</div>' : '<div class="empty">' + (nf === 'unread' ? 'مفيش إشعارات غير مقروءة' : 'مفيش إشعارات') + '</div>');
     return A.shell('الإشعارات', 'آخر التحديثات', body, 'workspace');
   }
 
