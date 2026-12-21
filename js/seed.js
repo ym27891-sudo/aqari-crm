@@ -251,12 +251,15 @@
   ];
   var ni = 0;
   users.forEach(function (u) {
-    if (u.role === 'manager') return;
-    for (var q = 0; q < 3; q++) {
+    var mine = leads.filter(function (l) { return l.ownerId === u.id; });
+    var count = u.role === 'manager' ? 4 : 3;
+    for (var q = 0; q < count; q++) {
       var t2 = notifT[(ni + q) % notifT.length];
+      var lead = mine[q % (mine.length || 1)] || null;
       notifications.push({
-        id: 'N' + (++ni), userId: u.id, type: t2[0], title: t2[1], body: t2[2],
-        at: iso(now - int(1, 30) * 3600000), read: q > 1, leadId: null
+        id: 'N' + (++ni), userId: u.id, type: t2[0], title: t2[1],
+        body: lead ? (t2[2] + ' — ' + lead.name) : t2[2],
+        at: iso(now - int(1, 30) * 3600000), read: q > 1, leadId: lead ? lead.id : null
       });
     }
   });
