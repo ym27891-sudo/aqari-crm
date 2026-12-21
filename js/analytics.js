@@ -255,9 +255,9 @@
 /* ================= سجل النشاط ================= */
 (function () {
   var A = window.App, An = window.An;
-  var TYPES = [['all', 'الكل'], ['call', 'مكالمات'], ['whatsapp', 'واتساب'], ['visit', 'معاينات'], ['note', 'ملاحظات'], ['create', 'إنشاء'], ['followup', 'متابعات']];
-  var TN = { call: 'مكالمة', whatsapp: 'واتساب', visit: 'معاينة', note: 'ملاحظة', create: 'إنشاء', followup: 'متابعة', update: 'تعديل' };
-  var CLS = { call: 'aub-call', whatsapp: 'aub-wa', visit: 'aub-visit', note: 'aub-note', create: 'aub-create', followup: 'aub-followup', update: 'aub-note' };
+  var TYPES = [['all', 'الكل'], ['call', 'مكالمات'], ['whatsapp', 'واتساب'], ['visit', 'معاينات'], ['note', 'ملاحظات'], ['create', 'إنشاء'], ['assign', 'توزيع'], ['followup', 'متابعات']];
+  var TN = { call: 'مكالمة', whatsapp: 'واتساب', visit: 'معاينة', note: 'ملاحظة', create: 'إنشاء', assign: 'توزيع', followup: 'متابعة', update: 'تعديل' };
+  var CLS = { call: 'aub-call', whatsapp: 'aub-wa', visit: 'aub-visit', note: 'aub-note', create: 'aub-create', assign: 'aub-assign', followup: 'aub-followup', update: 'aub-note' };
 
   function dayLabel(t) {
     var d = An.startOfDay(t), today = An.startOfDay(Date.now());
