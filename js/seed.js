@@ -48,14 +48,15 @@
     { id: 'p3', name: 'مشروع تجريبي ج' },
     { id: 'p4', name: 'مشروع تجريبي د' }
   ];
-  var sources = ['إعلان فيسبوك', 'واتساب', 'اتصال مباشر', 'معرض', 'توصية عميل', 'موقع الشركة'];
+  var sources = ['ماركتينج', 'إعلان فيسبوك', 'واتساب', 'اتصال مباشر', 'معرض', 'توصية عميل', 'موقع الشركة'];
   var campaigns = {
     'إعلان فيسبوك': ['حملة أ — شقق 3 غرف', 'حملة ب — تاون هاوس', 'حملة ج — شقق 2 غرف', 'حملة د — مكاتب'],
     'واتساب': ['حملة واتساب ديسمبر'],
     'اتصال مباشر': ['—'],
     'معرض': ['معرض سيتي ستارز'],
     'توصية عميل': ['توصية — عملاء قدامى'],
-    'موقع الشركة': ['زوار الموقع']
+    'موقع الشركة': ['زوار الموقع'],
+    'ماركتينج': ['حملة ماركتينج — ديسمبر', 'حملة ماركتينج — شقق']
   };
   var interests = ['شقة 2 غرف', 'شقة 3 غرف', 'تاون هاوس', 'فيلا', 'مكتب إداري', 'محل تجاري'];
   var tagsPool = ['تقسيط', 'مستعجل', 'مستثمر', 'كاش', 'معاينة', 'بيسأل على الإيجار'];
@@ -197,6 +198,47 @@
       deals.push(d2);
     }
     leads.push(lead);
+  }
+
+  /* ---------- ليدز غير موزّعة (جايّة من الحملات ومستنية التوزيع) ---------- */
+  var unassignedSources = ['ماركتينج', 'إعلان فيسبوك', 'واتساب', 'ماركتينج', 'إعلان فيسبوك', 'واتساب', 'ماركتينج'];
+  var unassignedNames = ['سيف الدين منصور', 'هالة رمضان', 'عمرو الشامي', 'ندى قنديل', 'باسم الحلواني', 'ريهام زكي', 'فادي العشري'];
+  for (var ui = 0; ui < unassignedNames.length; ui++) {
+    var uCreated = now - int(0, 3) * DAY - int(1, 9) * 3600000;
+    var uSrc = unassignedSources[ui];
+    var uLead = {
+      id: 'L' + (2001 + ui),
+      name: unassignedNames[ui],
+      phone: '0100000' + String(3000 + ui).slice(-4),
+      phone2: '',
+      source: uSrc,
+      project: pick(projects).name,
+      interest: pick(interests),
+      budget: int(14, 42) * 100000,
+      status: 'new',
+      rating: 0,
+      ownerId: null,
+      createdBy: 'u1',
+      createdAt: iso(uCreated),
+      updatedAt: iso(uCreated),
+      lastNote: 'وارد جديد من ' + uSrc + ' — مستني توزيع',
+      tags: ['وارد جديد'],
+      nextAt: null,
+      nextPriority: 'عالية',
+      dealId: null,
+      no: '10' + (360 + ui),
+      city: pick(['الجيزة', 'القاهرة', '6 أكتوبر', 'الشيخ زايد', 'المعادي']),
+      job: pick(['مهندس', 'محاسب', 'طبيب', 'موظف بنك', 'صاحب شركة']),
+      company: pick(['—', 'شركة النيل للبترول', 'بنك مصر', 'مستشفى السلام']),
+      gender: ui % 2 ? 'أنثى' : 'ذكر',
+      quality: 'جيد',
+      customerType: 'عميل جديد',
+      category: 'عميل محتمل',
+      campaign: pick(campaigns[uSrc] || ['—']),
+      lastCallAt: null
+    };
+    activities.push({ id: uLead.id + '-a0', leadId: uLead.id, type: 'create', at: uLead.createdAt, by: 'u1', text: 'وارد جديد من ' + uSrc + ' — في قائمة غير موزّع' });
+    leads.push(uLead);
   }
 
   // إشعارات بداية
