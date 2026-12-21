@@ -759,3 +759,23 @@ tr.rep-tot td{font-weight:700;background:#F7F9FB;border-top:2px solid #E3E7EC}
 
 .ta-e{text-align:end;white-space:nowrap}
 .ta-e .qk{margin-inline-start:4px}
+
+.fhint{font-size:11px;margin-top:4px;min-height:14px}
+.fhint .ok{color:var(--ok)}
+.fhint .late{color:#B4453C}
+.lnk{background:none;border:0;padding:0;color:var(--primary);cursor:pointer;font:inherit;text-decoration:underline dotted}
+
+.chev{display:inline-block;width:6px;height:6px;border-left:1.5px solid #9AA6B4;border-bottom:1.5px solid #9AA6B4;transform:rotate(45deg);margin-inline-start:8px;vertical-align:middle}
+
+/* ===== v5 — tables must fit the card (no clipped columns, no hidden scroll) ===== */
+.card .tblwrap{overflow-x:visible}
+.card .tblwrap>table.tbl{display:table;width:100%;table-layout:auto;border-collapse:collapse}
+.card .tblwrap>table.tbl thead{display:table-header-group}
+.card .tblwrap>table.tbl tbody{display:table-row-group;width:auto}
+.card .tblwrap>table.tbl tr{display:table-row;background:none}
+.card .tblwrap>table.tbl td,.card .tblwrap>table.tbl th{display:table-cell;padding:9px 8px}
+.card .tblwrap>table.tbl th{white-space:nowrap}
+.card .tblwrap>table.tbl td{white-space:normal;overflow-wrap:anywhere}
+.card .tblwrap>table.tbl td.n,.card .tblwrap>table.tbl th.n{white-space:nowrap}
+.card .tblwrap>table.tbl td.who,.card .tblwrap>table.tbl th:first-child{white-space:normal}
+.card .tblwrap>table.tbl .ta-e{white-space:nowrap}
