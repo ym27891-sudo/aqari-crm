@@ -200,9 +200,116 @@
     A.DB.activities.push({ id: 'A' + Date.now() + 'q', leadId: l.id, type: 'call', at: at, by: A.ME.id, dur: 0, text: l.lastNote });
     A.DB.activities.push({ id: 'A' + Date.now() + 's', leadId: l.id, type: 'status', at: at, by: A.ME.id, text: 'الحالة بقت ' + A.statusOf(l.status).name });
     A.DB.followups.push({ id: 'F' + Date.now() + 'q', leadId: l.id, at: l.nextAt, priority: l.nextPriority, done: false, by: A.ME.id });
-    A.save(); render();
+    A.save(); A.closeModal(); render();
     A.toast(noans ? 'اتسجل مردش — المتابعة بعد 3 ساعات' : 'اتسجل رد — المتابعة بكرة 10 ص');
   }
+  /* ---------- 8X-parity helpers: events + properties ---------- */
+  function docAct(id, v) {
+    var d = (A.DB.documents || []).filter(function (x) { return x.id === id; })[0]; if (!d) return;
+    var now = new Date().toISOString();
+    d.status = v;
+    d.reviewedAt = v === 'pending' ? null : now;
+    if (v === 'approved') d.note = 'تمت الموافقة';
+    if (v === 'rejected') d.note = 'مرفوض — محتاج استكمال';
+    if (v === 'pending') d.note = 'رجع للمراجعة';
+    A.DB.activities.push({ id: 'A' + Date.now() + 'd' + v, leadId: d.leadId, type: 'note', at: now, by: A.ME.id, text: 'مستند «' + d.name + '» → ' + (v === 'approved' ? 'موافق عليه' : v === 'rejected' ? 'مرفوض' : 'قيد المراجعة') });
+    A.save(); render();
+    A.toast(v === 'approved' ? 'المستند اتوافق عليه' : v === 'rejected' ? 'المستند اترفض' : 'المستند رجع للمراجعة');
+  }
+  function ciIn() {
+    var now = new Date().toISOString();
+    A.DB.checkins = A.DB.checkins || [];
+    A.DB.checkins.push({ id: 'ci' + Date.now(), userId: A.ME.id, inAt: now, outAt: null, note: '' });
+    A.save(); render(); A.toast('اتسجل حضورك ' + A.fmtTime(now));
+  }
+  function ciOut() {
+    var now = new Date().toISOString();
+    var mine = (A.DB.checkins || []).filter(function (c) { return c.userId === A.ME.id && !c.outAt; })[0];
+    if (!mine) { A.toast('مفيش حضور مفتوح'); return; }
+    mine.outAt = now;
+    A.save(); render(); A.toast('اتسجل انصرافك ' + A.fmtTime(now));
+  }
+
+  function propById(id) { return (A.DB.properties || []).filter(function (x) { return x.id === id; })[0]; }
+  function propMoney(p) { return Math.round(p.price * 1e6).toLocaleString('en-US'); }
+
+  function evOpen(id) {
+    var e = (A.DB.events || []).filter(function (x) { return x.id === id; })[0]; if (!e) return;
+    var l = e.leadId ? A.leadOf(e.leadId) : null;
+    var ou = A.userOf(e.ownerId);
+    A.openModal('<h3>' + A.esc(e.title) + '</h3><div class="sub">' + A.esc(e.leadName || 'بدون عميل') + (e.place ? ' · ' + A.esc(e.place) : '') + '</div>' +
+      '<div class="grid2" style="margin-top:10px">' +
+        '<div><div class="k">الموعد</div><div class="v num">' + A.fmtDate(e.startAt) + ' · ' + A.fmtTime(e.startAt) + '</div></div>' +
+        '<div><div class="k">المدة</div><div class="v num">' + (e.minutes || 45) + ' دقيقة</div></div>' +
+        '<div><div class="k">المسؤول</div><div class="v">' + A.esc(ou ? ou.name : '—') + '</div></div>' +
+        '<div><div class="k">النوع</div><div class="v">' + A.esc(e.type === 'meeting' ? 'اجتماع' : e.type) + '</div></div></div>' +
+      (l ? '<div class="actsheet">' +
+        '<button data-act="call" data-phone="' + A.esc(l.phone) + '">اتصال</button>' +
+        '<button data-act="wa" data-phone="' + A.esc(l.phone) + '">واتساب</button>' +
+        '<button data-act="qk" data-v="answered" data-id="' + l.id + '">رد</button>' +
+        '<button data-act="qk" data-v="noans" data-id="' + l.id + '">مردش</button>' +
+        '<button data-act="follow" data-id="' + l.id + '">تحديد المتابعة الجاية</button>' +
+        '<button data-act="open" data-id="' + l.id + '">فتح الليد</button></div>' : '') +
+      '<div class="foot"><button class="btn" data-act="close-modal">إغلاق</button></div>');
+  }
+
+  function propStat(id, v) {
+    var p = propById(id); if (!p) return;
+    p.status = v; p.updatedAt = new Date().toISOString();
+    A.save(); render(); A.toast('حالة الوحدة بقت ' + v);
+  }
+  function propCopy(id) {
+    var p = propById(id); if (!p) return;
+    try { navigator.clipboard.writeText(p.code); } catch (e) { }
+    A.toast('اتنسخ كود الوحدة ' + p.code);
+  }
+  function propShare(id) {
+    var p = propById(id); if (!p) return;
+    var txt = 'وحدة ' + p.type + ' — ' + p.project + '\nكود: ' + p.code + '\nالمساحة: ' + p.area + ' متر مربع\nالسعر: ' + propMoney(p) + ' ج.م\nللتفاصيل كلمني.';
+    window.open('https://wa.me/?text=' + encodeURIComponent(txt), '_blank');
+  }
+  function propMore(id) {
+    var p = propById(id); if (!p) return;
+    A.openModal('<h3>إجراءات الوحدة</h3><div class="sub">' + A.esc(p.code) + ' · ' + A.esc(p.project) + ' · ' + A.esc(p.type) + '</div>' +
+      '<div class="actsheet">' +
+        '<button data-act="popen" data-id="' + p.id + '">فتح كارت الوحدة</button>' +
+        '<button data-act="preq" data-id="' + p.id + '">طلب معاينة</button>' +
+        '<button data-act="pshare" data-id="' + p.id + '">مشاركة على واتساب</button>' +
+        '<button data-act="pcopy" data-id="' + p.id + '">نسخ الكود</button>' +
+        '<button data-act="go" data-go="#/workspace">عملاء المشروع في مساحة العمل</button>' +
+      '</div><div class="foot"><button class="btn" data-act="close-modal">إغلاق</button></div>');
+  }
+  function propReq(id) {
+    var p = propById(id); if (!p) return;
+    var ls = A.scope().filter(function (l) { return A.statusOf(l.status).kind === 'open'; }).slice(0, 60);
+    var d = new Date(); d.setDate(d.getDate() + 1); d.setHours(12, 0, 0, 0);
+    var dv = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+    A.openModal('<h3>طلب معاينة</h3><div class="sub">' + A.esc(p.code) + ' · ' + A.esc(p.project) + '</div>' +
+      '<div class="form"><label>العميل<select id="rq-lead">' + ls.map(function (l) {
+        return '<option value="' + l.id + '"' + (l.project === p.project ? ' selected' : '') + '>' + A.esc(l.name) + ' — ' + A.esc(l.phone) + '</option>';
+      }).join('') + '</select></label>' +
+      '<label>التاريخ<input id="rq-date" type="date" value="' + dv + '"></label>' +
+      '<label>الساعة<input id="rq-time" type="time" value="12:00"></label></div>' +
+      '<div class="btnrow"><button class="btn primary" data-act="preq-save" data-id="' + p.id + '">احفظ المعاينة</button>' +
+      '<button class="btn" data-act="close-modal">إلغاء</button></div>');
+  }
+  function propReqSave(id) {
+    var p = propById(id); if (!p) return;
+    var sel = el('rq-lead'); var l = sel ? A.leadOf(sel.value) : null;
+    if (!l) { A.toast('اختار عميل'); return; }
+    var at = new Date(val('rq-date') + 'T' + (val('rq-time') || '12:00') + ':00');
+    if (isNaN(at.getTime())) { A.toast('التاريخ مش صح'); return; }
+    var now = new Date().toISOString();
+    A.DB.events.push({ id: 'ev' + Date.now(), title: 'معاينة ' + p.code + ' — ' + p.project, type: 'visit',
+      startAt: at.toISOString(), minutes: 45, leadId: l.id, leadName: l.name, ownerId: A.ME.id, place: p.project });
+    l.nextAt = at.toISOString(); l.nextPriority = 'عالية'; l.updatedAt = now;
+    if (A.statusOf(l.status).kind === 'open' && (l.status === 'new' || l.status === 'noans' || l.status === 'follow')) l.status = 'visit';
+    A.DB.followups.push({ id: 'F' + Date.now() + 'v', leadId: l.id, at: l.nextAt, priority: 'عالية', done: false, by: A.ME.id });
+    A.DB.activities.push({ id: 'A' + Date.now() + 'v', leadId: l.id, type: 'visit', at: now, by: A.ME.id, text: 'معاينة ' + p.code + ' — ' + p.project });
+    A.save(); A.closeModal(); render();
+    A.toast('اتحجزت معاينة يوم ' + A.fmtDate(at.toISOString()) + ' الساعة ' + A.fmtTime(at.toISOString()));
+  }
+
   function dupLead(leadId) {
     var l = A.leadOf(leadId); if (!l) return;
     var c = A.clone(l), at = new Date().toISOString();
@@ -497,6 +604,22 @@
       case 'save-assign': saveAssign(id); break;
       case 'save-stage': saveStage(id); break;
       case 'save-close': saveClose(id, t.getAttribute('data-r')); break;
+      case 'docact': docAct(id, t.getAttribute('data-v')); break;
+      case 'ciin': ciIn(); break;
+      case 'ciout': ciOut(); break;
+      case 'chattab': A.Extra.state.chatTab = t.getAttribute('data-v'); render(); break;
+      case 'futab': A.state.fuTab = t.getAttribute('data-v'); render(); break;
+      case 'caltype': A.Extra.state.calType = t.getAttribute('data-v'); render(); break;
+      case 'calscope': A.Extra.state.calScope = t.getAttribute('data-v'); render(); break;
+      case 'caltoday': A.Extra.state.calDate = null; render(); break;
+      case 'caldate': A.Extra.state.calDate = t.value || null; render(); break;
+      case 'evopen': evOpen(id); break;
+      case 'pstat': propStat(id, t.value); break;
+      case 'pmore': propMore(id); break;
+      case 'pcopy': propCopy(id); break;
+      case 'pshare': propShare(id); break;
+      case 'preq': propReq(id); break;
+      case 'preq-save': propReqSave(id); break;
       case 'login':
         A.ME = A.userOf(t.getAttribute('data-uid'));
         localStorage.setItem(A.UKEY, A.ME.id);
@@ -668,6 +791,12 @@
 
   document.addEventListener('change', function (e) {
     var t = e.target;
+    if (t && t.getAttribute && t.getAttribute('data-act') === 'pstat') {
+      propStat(t.getAttribute('data-id'), t.value); return;
+    }
+    if (t && t.getAttribute && t.getAttribute('data-act') === 'caldate') {
+      A.Extra.state.calDate = t.value || null; render(); return;
+    }
     if (t && t.getAttribute && t.getAttribute('data-act') === 'sort') {
       A.state.sort = t.value; A.state.page = 1; render();
     }
@@ -708,6 +837,13 @@
       A.state.q = t.value; A.state.filter = 'all';
       if (location.hash.indexOf('workspace') < 0) { location.hash = '#/workspace'; }
       else { render(); var g = document.getElementById('gq'); if (g) { g.focus(); } }
+      return;
+    }
+    if (t && t.getAttribute && t.getAttribute('data-act') === 'fuq') {
+      A.state.fuQ = t.value;
+      var fpos = t.selectionStart; render();
+      var fq = document.getElementById('fuq');
+      if (fq) { fq.focus(); try { fq.setSelectionRange(fpos, fpos); } catch (err) { } }
       return;
     }
     if (t && t.getAttribute && t.getAttribute('data-act') === 'pcode') {
