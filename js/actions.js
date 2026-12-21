@@ -188,6 +188,49 @@
   function resetAdv() {
     A.state.adv = { status: [], owner: [], source: [], project: [], interest: [], tag: [], city: [], creator: [], campaign: [], quality: [], ctype: [], category: [], rating: 0, period: 'all', activity: 'all', due: 'all', flags: {} };
   }
+  function quickCall(leadId, v) {
+    var l = A.leadOf(leadId); if (!l) return;
+    var noans = v === 'noans';
+    var at = new Date().toISOString();
+    var next = noans ? new Date(Date.now() + 3 * 3600000) : tomorrow10();
+    l.status = noans ? 'noans' : 'follow';
+    l.nextAt = next.toISOString(); l.nextPriority = noans ? 'عالية' : 'متوسطة';
+    l.lastCallAt = at; l.updatedAt = at;
+    l.lastNote = noans ? 'مكالمة — مردش' : 'مكالمة — رد';
+    A.DB.activities.push({ id: 'A' + Date.now() + 'q', leadId: l.id, type: 'call', at: at, by: A.ME.id, dur: 0, text: l.lastNote });
+    A.DB.activities.push({ id: 'A' + Date.now() + 's', leadId: l.id, type: 'status', at: at, by: A.ME.id, text: 'الحالة بقت ' + A.statusOf(l.status).name });
+    A.DB.followups.push({ id: 'F' + Date.now() + 'q', leadId: l.id, at: l.nextAt, priority: l.nextPriority, done: false, by: A.ME.id });
+    A.save(); render();
+    A.toast(noans ? 'اتسجل مردش — المتابعة بعد 3 ساعات' : 'اتسجل رد — المتابعة بكرة 10 ص');
+  }
+  function dupLead(leadId) {
+    var l = A.leadOf(leadId); if (!l) return;
+    var c = A.clone(l), at = new Date().toISOString();
+    c.id = 'L' + Date.now();
+    c.name = l.name + ' — نسخة';
+    c.status = 'new'; c.nextAt = null; c.dealId = null; c.rating = 0;
+    c.ownerId = A.ME.id; c.createdBy = A.ME.id;
+    c.createdAt = at; c.updatedAt = at; c.lastCallAt = null;
+    c.lastNote = 'نسخة من ليد رقم ' + (l.no || l.id);
+    c.tags = (l.tags || []).slice();
+    A.DB.leads.push(c);
+    A.DB.activities.push({ id: 'A' + Date.now() + 'c', leadId: c.id, type: 'create', at: at, by: A.ME.id, text: 'نسخة من ' + l.name });
+    A.save(); A.closeModal(); render(); A.toast('اتعملت نسخة جديدة من الليد');
+  }
+  function openMore(leadId) {
+    var l = A.leadOf(leadId); if (!l) return;
+    A.openModal('<h3>إجراءات الليد</h3><div class="sub">' + A.esc(l.name) + ' · ' + A.esc(l.phone) + '</div>' +
+      '<div class="actsheet">' +
+      '<button data-act="log" data-id="' + l.id + '">تسجيل نشاط</button>' +
+      '<button data-act="follow" data-id="' + l.id + '">تحديد المتابعة الجاية</button>' +
+      '<button data-act="status" data-id="' + l.id + '">تغيير الحالة</button>' +
+      '<button data-act="assign" data-id="' + l.id + '">تعيين لموظف</button>' +
+      '<button data-act="convert" data-id="' + l.id + '">تحويل لصفقة</button>' +
+      '<button data-act="dup" data-id="' + l.id + '">نسخ الليد</button>' +
+      '<button data-act="edit" data-id="' + l.id + '">تعديل البيانات</button>' +
+      '<button data-act="open" data-id="' + l.id + '">فتح صفحة الليد</button>' +
+      '</div><div class="foot"><button class="btn" data-act="close-modal">إغلاق</button></div>');
+  }
   function openDist(leadId) {
     var l = A.leadOf(leadId); if (!l) return;
     var us = A.scopedUsers().filter(function (u) { return u.role !== 'manager'; });
@@ -435,6 +478,9 @@
       case 'assign': openAssign(id); break;
       case 'stage': openStage(id); break;
       case 'dist': openDist(id); break;
+      case 'qk': quickCall(id, t.getAttribute('data-v')); break;
+      case 'more': openMore(id); break;
+      case 'dup': dupLead(id); break;
       case 'save-dist': saveDist(id); break;
       case 'audit-type': A.state.au = { who: 'all', type: t.getAttribute('data-v') || 'all', n: 40 }; A.go('#/audit'); break;
       case 'wsort': resetAdv(); A.state.filter = 'all'; A.state.q = ''; A.state.sort = t.getAttribute('data-v') || 'new'; A.state.page = 1; A.go('#/workspace'); break;
@@ -624,6 +670,17 @@
     var t = e.target;
     if (t && t.getAttribute && t.getAttribute('data-act') === 'sort') {
       A.state.sort = t.value; A.state.page = 1; render();
+    }
+    if (t && t.getAttribute && t.getAttribute('data-act') === 'dstage') {
+      var d = A.dealOf(t.getAttribute('data-id'));
+      if (!d) return;
+      var l = A.leadOf(d.leadId), at = new Date().toISOString(), sg = t.value;
+      d.stage = sg;
+      var map = { 'عرض سعر': 'quote', 'تفاوض': 'nego', 'حجز': 'book', 'تعاقد': 'contract' };
+      if (l && map[sg]) l.status = map[sg];
+      if (l) l.updatedAt = at;
+      if (l) A.DB.activities.push({ id: 'A' + Date.now() + 'd', leadId: l.id, type: 'deal', at: at, by: A.ME.id, text: 'الصفقة اتنقلت لمرحلة ' + sg });
+      A.save(); render(); A.toast('اتنقلت لمرحلة ' + sg);
     }
   });
 
