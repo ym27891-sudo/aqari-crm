@@ -213,10 +213,9 @@
     list.sort(function (a, b) { return S.pSort === 'price' ? b.price - a.price : new Date(b.createdAt) - new Date(a.createdAt); });
 
     head += '<div class="filtercard"><div class="fc-top"><div class="fc-right">' +
-      '<button class="fcchip">الوحدة: متاحة</button>' +
-      '<button class="btn sm">' + ICON.list + ' الفلاتر المحفوظة</button>' +
-      '<button class="btn sm">' + ICON.list + ' تصفية</button>' +
-      '</div><div class="fc-left"><button class="btn sm primary">' + 'فريقي' + '</button><button class="btn sm">أنا</button></div></div>' +
+      '<button class="fcchip" data-act="pavail" data-v="all">الوحدة: كل الحالات</button>' +
+      '</div><div class="fc-left"><button class="btn sm" data-act="pview" data-v="grid">' + ICON.home + ' شبكة</button>' +
+      '<button class="btn sm" data-act="pview" data-v="list">' + ICON.list + ' قائمة</button></div></div>' +
       '<div class="fc-tools">' +
       '<select class="sel" data-act="psel" data-k="type"><option value="all">كل الأنواع</option>' +
       TYPES.map(function (t) { return '<option value="' + t + '"' + (S.pType === t ? ' selected' : '') + '>' + t + '</option>'; }).join('') + '</select>' +
@@ -488,10 +487,9 @@ var TTN = { call: 'مكالمة', whatsapp: 'واتساب', visit: 'معاينة
     }).sort(function (a, b) { return new Date(a.due) - new Date(b.due); });
 
     var head = '<div class="filtercard"><div class="fc-top"><div class="fc-right">' +
-      '<button class="fcchip">كل المهام</button>' +
-      '<button class="btn sm">' + ICON.list + ' الفلاتر المحفوظة</button>' +
-      '<button class="btn sm">' + ICON.list + ' تصفية</button></div>' +
-      '<div class="fc-left"><button class="btn sm primary">فريقي</button><button class="btn sm">أنا</button></div></div>' +
+      '<button class="fcchip" data-act="taskf" data-v="all">كل المهام</button>' +
+      '</div><div class="fc-left"><button class="btn sm" data-act="tasksel" data-k="who" data-v="' + A.ME.id + '">مهامي</button>' +
+      '<button class="btn sm" data-act="tasksel" data-k="who" data-v="all">كل الفريق</button></div></div>' +
       '<div class="fc-chips"><div class="chips">' +
       [['all', 'الكل'], ['late', 'متأخرات'], ['today', 'اليوم'], ['tomorrow', 'الغد'], ['done', 'خلصت']].map(function (c) {
         return '<button class="chip ' + (S.taskFilter === c[0] ? 'on' : '') + '" data-act="taskf" data-v="' + c[0] + '">' + c[1] + ' <b class="num">' + counts[c[0]] + '</b></button>';
