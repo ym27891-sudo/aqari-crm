@@ -311,21 +311,25 @@
             '<div class="wcell wnm"><span class="av">' + A.esc(A.initials(l.name)) + '</span>' +
               '<span class="wtx"><b>' + A.esc(l.name) + '</b>' +
               '<span class="wsub">' + (l.rating ? '<span class="score ' + (hot ? 'hot' : 'cold') + ' num">' + l.rating.toFixed(1) + '</span>' : '<span class="muted">بدون تقييم</span>') +
-              ' · ' + A.esc(l.quality || '') + '</span></span>' +
+              '<span class="wnote">' + A.esc(l.lastNote || '') + '</span></span></span>' +
               (l.ownerId ? '' : '<span class="unb">غير موزّع</span>') + '</div>' +
-            '<div class="wcell wph"><span class="num">' + A.esc(l.phone) + '</span></div>' +
+            '<div class="wcell wph"><span class="num">' + A.esc(l.phone) + '</span>' +
+              (l.phone2 ? '<button class="ph2 num" data-act="open" data-id="' + l.id + '" title="فيه رقم تاني">+1</button>' : '') + '</div>' +
             '<div class="wcell wpr"><b>' + A.esc(l.project) + '</b><span>' + A.esc(l.interest) + '</span></div>' +
             '<div class="wcell wsr">' + A.esc(l.source) + '<span>' + A.esc(l.campaign || '—') + '</span></div>' +
             '<div class="wcell wow">' + (l.ownerId ? '<span class="av sm">' + A.esc(A.initials(u.name)) + '</span>' + A.esc(u.name) : '<span class="muted">—</span>') + '</div>' +
             '<div class="wcell wnx">' + nextLabel(l) + '</div>' +
             '<div class="wcell wst"><button class="badgebtn" data-act="status" data-id="' + l.id + '" title="تغيير الحالة">' + statusBadge(l.status) + '</button></div>' +
             '<div class="wcell wac">' +
-              (l.ownerId
-                ? '<button class="btn sm wfu" data-act="follow" data-id="' + l.id + '" title="تحديد المتابعة الجاية">متابعة</button>'
-                : '<button class="btn sm primary wfu" data-act="dist" data-id="' + l.id + '">توزيع</button>') +
+              (!l.ownerId
+                ? '<button class="qk go" data-act="dist" data-id="' + l.id + '" title="وزّع الليد على موظف">توزيع</button>'
+                : A.statusOf(l.status).kind !== 'open'
+                  ? '<button class="qk go" data-act="open" data-id="' + l.id + '" title="الليد مقفول — افتحه">مقفول</button>'
+                  : '<button class="qk ok" data-act="qk" data-v="answered" data-id="' + l.id + '" title="رد — يسجل مكالمة والمتابعة بكرة">رد</button>' +
+                    '<button class="qk no" data-act="qk" data-v="noans" data-id="' + l.id + '" title="مردش — يسجل مكالمة والمتابعة بعد 3 ساعات">مردش</button>') +
               '<button class="ibtn" data-act="call" data-phone="' + A.esc(l.phone) + '" title="اتصال">' + ICON.phone + '</button>' +
               '<button class="ibtn" data-act="wa" data-phone="' + A.esc(l.phone) + '" title="واتساب">' + ICON.chat + '</button>' +
-              '<button class="ibtn" data-act="log" data-id="' + l.id + '" title="تسجيل نشاط">' + ICON.cal + '</button>' +
+              '<button class="ibtn" data-act="more" data-id="' + l.id + '" title="كل الإجراءات">⋯</button>' +
             '</div></div>';
         }).join('') + '</div>';
     }
@@ -361,6 +365,9 @@
       '<button class="q" data-act="call" data-phone="' + A.esc(l.phone) + '">' + ICON.phone.replace('width="13" height="13"', 'width="16" height="16"') + 'اتصال</button>' +
       '<button class="q" data-act="wa" data-phone="' + A.esc(l.phone) + '">' + ICON.chat.replace('width="13" height="13"', 'width="16" height="16"') + 'واتساب</button>' +
       '<button class="q" data-act="follow" data-id="' + l.id + '">' + ICON.cal.replace('width="19" height="19"', 'width="16" height="16"') + 'متابعة</button>' +
+      '<button class="q" data-act="qk" data-v="answered" data-id="' + l.id + '">رد</button>' +
+      '<button class="q" data-act="qk" data-v="noans" data-id="' + l.id + '">مردش</button>' +
+      '<button class="q" data-act="dup" data-id="' + l.id + '">نسخ</button>' +
       '<button class="q ' + (deal ? '' : 'on') + '" data-act="convert" data-id="' + l.id + '">' + ICON.plus.replace('width="20" height="20"', 'width="16" height="16"') + (deal ? 'الصفقة' : 'صفقة') + '</button>' +
       '</div>';
 
@@ -656,7 +663,11 @@
             '<td>' + A.esc(ownerName(d)) + '</td>' +
             '<td class="num">' + A.fmtDate(d.expectedClose) + '</td>' +
             '<td>' + statPill(d) + '</td>' +
-            '<td>' + (d.status === 'open' ? '<button type="button" class="dd-b" data-act="stage" data-id="' + d.id + '">نقل</button>' : '<span class="muted">—</span>') + '</td>' +
+            '<td>' + (d.status === 'open'
+              ? '<select class="sel dsel" data-act="dstage" data-id="' + d.id + '">' + ['عرض سعر', 'تفاوض', 'حجز', 'تعاقد'].map(function (sg) {
+                return '<option value="' + sg + '"' + (sg === d.stage ? ' selected' : '') + '>' + sg + '</option>';
+              }).join('') + '</select>'
+              : '<span class="muted">—</span>') + '</td>' +
             '</tr>';
         }).join('') + '</tbody></table></div></div>';
     }
