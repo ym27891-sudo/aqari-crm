@@ -15,7 +15,8 @@
     var t = new Date(l.nextAt).getTime();
     if (t < Date.now()) {
       var mins = Math.round((Date.now() - t) / 60000);
-      var d = mins < 60 ? mins + ' د' : mins < 1440 ? Math.round(mins / 60) + ' س' : Math.round(mins / 1440) + ' يوم';
+      var dd = Math.round(mins / 1440);
+      var d = mins < 60 ? mins + ' د' : mins < 1440 ? Math.round(mins / 60) + ' س' : dd === 1 ? 'يوم' : dd === 2 ? 'يومين' : dd <= 10 ? dd + ' أيام' : dd + ' يوم';
       return '<span class="late">متأخرة ' + d + '</span>';
     }
     return A.relDay(l.nextAt) + ' ' + A.fmtTime(l.nextAt);
@@ -23,6 +24,7 @@
   function matchLead(l, q, f) {
     var open = A.statusOf(l.status).kind === 'open';
     if (f === 'nofollow' && !(open && !l.nextAt)) return false;
+    if (f === 'unassigned' && l.ownerId) return false;
     if (f === 'late' && !A.overdue(l)) return false;
     if (f === 'today') {
       if (!l.nextAt || !open) return false;
@@ -179,6 +181,7 @@
     if (st.wscope === 'mine') all = all.filter(function (l) { return l.ownerId === A.ME.id; });
     var counts = {
       all: all.length,
+      unassigned: all.filter(function (l) { return !l.ownerId; }).length,
       nofollow: all.filter(function (l) { return A.statusOf(l.status).kind === 'open' && !l.nextAt; }).length,
       late: all.filter(A.overdue).length,
       today: all.filter(function (l) { return l.nextAt && A.statusOf(l.status).kind === 'open' && new Date(l.nextAt).getTime() <= A.todayEnd(); }).length
@@ -196,13 +199,13 @@
     var per = 25, total = list.length, pages = Math.max(1, Math.ceil(total / per));
     if (st.page > pages) st.page = 1;
     var slice = list.slice((st.page - 1) * per, st.page * per);
-    var chips = [['all', 'الكل'], ['nofollow', 'بدون متابعة'], ['late', 'مهام متأخرة'], ['today', 'اليوم']];
+    var chips = [['all', 'الكل'], ['unassigned', 'غير موزّع'], ['nofollow', 'بدون متابعة'], ['late', 'مهام متأخرة'], ['today', 'اليوم']];
     var advn = advCount();
 
     var head = '<div class="filtercard">';
     head += '<div class="fc-top"><div class="fc-right">' +
       '<button class="fcchip' + (advn ? ' on' : '') + '" data-act="adv-open">نوع مكالمة العملاء: كل العملاء</button>' +
-      '<button class="btn sm" data-act="adv-open">' + ICON.list + ' الفلاتر المحفوظة</button>' +
+      '<button class="btn sm savedf" data-act="adv-open">' + ICON.list + ' الفلاتر المحفوظة</button>' +
       '<button class="btn sm" data-act="adv-open">' + ICON.list + ' تصفية' + (advn ? ' <span class="num">' + advn + '</span>' : '') + '</button>' +
       '</div><div class="fc-left">' +
       (A.ME.role !== 'sales'
@@ -228,8 +231,13 @@
     var pills = '';
     if (advn) {
       var pa = [];
-      function pv(k, label) { st.adv[k].forEach(function (v) { pa.push('<span class="pill">' + label + ': <b>' + A.esc(v) + '</b><x data-act="advt" data-k="' + k + '" data-v="' + A.esc(v) + '">×</x></span>'); }); }
-      pv('status', 'حالة'); pv('owner', 'مسؤول'); pv('source', 'مصدر'); pv('project', 'مشروع'); pv('interest', 'اهتمام'); pv('tag', 'وسم');
+      function lbl(k, v) {
+        if (k === 'status') return A.statusOf(v).name;
+        if (k === 'owner') return A.userOf(v).name;
+        return v;
+      }
+      function pv(k, label) { st.adv[k].forEach(function (v) { pa.push('<span class="pill">' + label + ': <b>' + A.esc(lbl(k, v)) + '</b><x data-act="advt" data-k="' + k + '" data-v="' + A.esc(v) + '">×</x></span>'); }); }
+      pv('owner', 'مسؤول'); pv('source', 'مصدر'); pv('project', 'مشروع'); pv('interest', 'اهتمام'); pv('tag', 'وسم');
       pv('city', 'محافظة'); pv('campaign', 'حملة'); pv('quality', 'جودة'); pv('ctype', 'نوع'); pv('category', 'تصنيف');
       if (st.adv.activity && st.adv.activity !== 'all') pa.push('<span class="pill">آخر نشاط <b>' + st.adv.activity + '</b><x data-act="adva" data-v="all">×</x></span>');
       if (st.adv.due && st.adv.due !== 'all') pa.push('<span class="pill">استحقاق <b>' + st.adv.due + '</b><x data-act="advd" data-v="all">×</x></span>');
@@ -239,7 +247,27 @@
       pills = '<div class="pills">' + pa.join('') + '<button class="btn sm" data-act="adv-clear">مسح الفلاتر</button></div>';
     }
 
-    var body = head + pills;
+    var banner = '';
+    var stg = (st.adv.status && st.adv.status.length) ? st.adv.status.map(function (x) { return A.statusOf(x).name; }).join('، ') : '';
+    var fLbl = stg ? ((st.adv.status.length === 1 ? 'مرحلة: ' : 'مراحل: ') + stg)
+      : st.filter === 'unassigned' ? 'غير موزّع'
+      : st.filter === 'late' ? 'مهام متأخرة'
+      : st.filter === 'today' ? 'اليوم'
+      : st.filter === 'nofollow' ? 'بدون متابعة'
+      : (st.adv.owner && st.adv.owner.length === 1) ? ('مسؤول: ' + A.userOf(st.adv.owner[0]).name) : '';
+    if (advn || (st.filter && st.filter !== 'all')) {
+      banner = '<div class="fbanner"><span class="fbi">' + ICON.filter + '</span><b>الفلتر شغال</b>' +
+        (fLbl ? '<span class="fbl">' + A.esc(fLbl) + '</span>' : '') +
+        '<span class="fbc"><b class="num">' + total + '</b> ليد مطابق</span>' +
+        '<button class="btn sm" data-act="adv-clear-all">إلغاء الفلتر</button></div>';
+    }
+    var ua = '';
+    if (counts.unassigned && st.filter !== 'unassigned') {
+      ua = '<div class="ualert"><span class="udot"></span><div class="utx"><b><span class="num">' + counts.unassigned + '</span> ليد غير موزّع</b>' +
+        '<span>وارد جديد من الحملات — محتاج توزيع على موظف</span></div>' +
+        '<button class="btn sm primary" data-act="filter" data-f="unassigned">افتح قائمة غير موزّع</button></div>';
+    }
+    var body = head + ua + banner + pills;
 
     if (!list.length) body += '<div class="empty">مفيش ليدز بالفلاتر دي</div>';
     else if (window.innerWidth < 760) {
@@ -251,7 +279,7 @@
           '<span class="crate num">' + (l.rating ? l.rating.toFixed(1) : '—') + '</span>' + statusBadge(l.status) + '</div>' +
           '<div class="cl2">' + A.esc(l.project) + ' · ' + A.esc(l.lastNote) + '</div>' +
           '<div class="cl3"><span class="num">' + A.esc(l.phone) + '</span><span class="sep">·</span>' + nextLabel(l) +
-          '<span class="sep">·</span><span class="who">' + A.esc(u.name) + '</span></div>' +
+          '<span class="sep">·</span><span class="who">' + (l.ownerId ? A.esc(u.name) : 'غير موزّع') + '</span></div>' +
           '<div class="cl4">' +
           '<button class="ico" data-act="call" data-phone="' + A.esc(l.phone) + '">' + ICON.phone + '</button>' +
           '<button class="ico" data-act="wa" data-phone="' + A.esc(l.phone) + '">' + ICON.chat + '</button>' +
@@ -265,7 +293,7 @@
           '<div class="ltop"><span class="av">' + A.esc(A.initials(l.name)) + '</span><span class="lname">' + A.esc(l.name) + '</span>' + statusBadge(l.status) +
           '<span class="rating">' + (l.rating ? '<span class="num">' + l.rating.toFixed(1) + '</span>' : 'لا يوجد تقييم') + '</span></div>' +
           '<div class="lnote">' + A.esc(l.lastNote) + '</div>' +
-          '<div class="lmeta"><span>' + nextLabel(l) + '</span><span class="sep">·</span><span class="who">' + A.esc(u.name) + '</span>' +
+          '<div class="lmeta"><span>' + nextLabel(l) + '</span><span class="sep">·</span><span class="who">' + (l.ownerId ? A.esc(u.name) : 'غير موزّع') + '</span>' +
           '<span class="sep">·</span><span class="num">' + A.esc(l.phone) + '</span></div>' +
           '<div class="lacts">' +
           '<button class="btn sm" data-act="call" data-phone="' + A.esc(l.phone) + '">' + ICON.phone + ' اتصال</button>' +
@@ -275,27 +303,31 @@
           '</div></div>';
       }).join('') + '</div>';
     } else {
-      body += '<div class="xlist">' + slice.map(function (l) {
-        var u = A.userOf(l.ownerId);
-        var hot = (l.rating || 0) >= 4;
-        return '<div class="lrow xrow" data-act="open" data-id="' + l.id + '">' +
-          '<div class="xname"><span class="nm2">' + A.esc(l.name) + '</span>' +
-          '<span class="score ' + (hot ? 'hot' : 'cold') + ' num">' + (l.rating ? l.rating.toFixed(1) : '—') + '</span>' +
-          '<button class="xlink" data-act="open" data-id="' + l.id + '" title="فتح">↗</button></div>' +
-          '<div class="xphone"><span class="flag">مصر</span><span class="num">' + A.esc(l.phone) + '</span>' +
-          '<button class="ibtn" data-act="call" data-phone="' + A.esc(l.phone) + '" title="اتصال">' + ICON.phone + '</button>' +
-          '<button class="ibtn" data-act="wa" data-phone="' + A.esc(l.phone) + '" title="واتساب">' + ICON.chat + '</button>' +
-          '<button class="ibtn" data-act="open" data-id="' + l.id + '" title="المزيد">⋯</button></div>' +
-          '<div class="xnote">' + A.esc(l.lastNote) + '</div>' +
-          '<div class="xacts">' +
-          '<button class="btn primary xfu" data-act="follow" data-id="' + l.id + '">' + A.esc(statusOf2(l).name) + ' ⌄</button>' +
-          '<button class="xico y" data-act="call" data-phone="' + A.esc(l.phone) + '" title="اتصال">' + ICON.phone + '</button>' +
-          '<button class="xico p" data-act="wa" data-phone="' + A.esc(l.phone) + '" title="واتساب">' + ICON.chat + '</button>' +
-          '<button class="xico g" data-act="log" data-id="' + l.id + '" title="تسجيل">' + ICON.cal + '</button>' +
-          '<button class="xico r" data-act="open" data-id="' + l.id + '" title="إلغاء">✕</button>' +
-          '<button class="xico b" data-act="convert" data-id="' + l.id + '" title="إضافة">+</button>' +
-          '</div></div>';
-      }).join('') + '</div>';
+      body += '<div class="wlist"><div class="whead"><span>العميل</span><span>الرقم</span><span>المشروع والاهتمام</span><span>المصدر</span><span>المسؤول</span><span>المتابعة</span><span>الحالة</span><span class="ta-e">إجراء</span></div>' +
+        slice.map(function (l) {
+          var u = A.userOf(l.ownerId);
+          var hot = (l.rating || 0) >= 4;
+          return '<div class="wrow" data-act="open" data-id="' + l.id + '">' +
+            '<div class="wcell wnm"><span class="av">' + A.esc(A.initials(l.name)) + '</span>' +
+              '<span class="wtx"><b>' + A.esc(l.name) + '</b>' +
+              '<span class="wsub">' + (l.rating ? '<span class="score ' + (hot ? 'hot' : 'cold') + ' num">' + l.rating.toFixed(1) + '</span>' : '<span class="muted">بدون تقييم</span>') +
+              ' · ' + A.esc(l.quality || '') + '</span></span>' +
+              (l.ownerId ? '' : '<span class="unb">غير موزّع</span>') + '</div>' +
+            '<div class="wcell wph"><span class="num">' + A.esc(l.phone) + '</span></div>' +
+            '<div class="wcell wpr"><b>' + A.esc(l.project) + '</b><span>' + A.esc(l.interest) + '</span></div>' +
+            '<div class="wcell wsr">' + A.esc(l.source) + '<span>' + A.esc(l.campaign || '—') + '</span></div>' +
+            '<div class="wcell wow">' + (l.ownerId ? '<span class="av sm">' + A.esc(A.initials(u.name)) + '</span>' + A.esc(u.name) : '<span class="muted">—</span>') + '</div>' +
+            '<div class="wcell wnx">' + nextLabel(l) + '</div>' +
+            '<div class="wcell wst"><button class="badgebtn" data-act="status" data-id="' + l.id + '" title="تغيير الحالة">' + statusBadge(l.status) + '</button></div>' +
+            '<div class="wcell wac">' +
+              (l.ownerId
+                ? '<button class="btn sm wfu" data-act="follow" data-id="' + l.id + '" title="تحديد المتابعة الجاية">متابعة</button>'
+                : '<button class="btn sm primary wfu" data-act="dist" data-id="' + l.id + '">توزيع</button>') +
+              '<button class="ibtn" data-act="call" data-phone="' + A.esc(l.phone) + '" title="اتصال">' + ICON.phone + '</button>' +
+              '<button class="ibtn" data-act="wa" data-phone="' + A.esc(l.phone) + '" title="واتساب">' + ICON.chat + '</button>' +
+              '<button class="ibtn" data-act="log" data-id="' + l.id + '" title="تسجيل نشاط">' + ICON.cal + '</button>' +
+            '</div></div>';
+        }).join('') + '</div>';
     }
     if (pages > 1) {
       body += '<div class="pager"><button class="btn sm" data-act="wpage" data-v="' + Math.max(1, st.page - 1) + '"' + (st.page === 1 ? ' disabled' : '') + '>السابق</button>' +
@@ -369,7 +401,7 @@
         kv('المصدر', A.esc(l.source)) +
         kv('الحملة', A.esc(l.campaign || '—')) +
         kv('رقم الليد', '<span class="num">' + A.esc(l.no || '—') + '</span>') +
-        kv('المسؤول', A.esc(u.name)) +
+        kv('المسؤول', l.ownerId ? A.esc(u.name) : '<span class="unb">غير موزّع</span>') +
         kv('المنشئ', A.esc(A.userOf(l.createdBy).name)) +
         kv('تاريخ الإنشاء', '<span class="num">' + A.fmtDate(l.createdAt) + '</span>') +
         kv('آخر تحديث', A.relDay(l.updatedAt) + ' <span class="num">' + A.fmtTime(l.updatedAt) + '</span>') +
@@ -528,68 +560,105 @@
   function viewDeals() {
     var ds = A.scopedDeals();
     var st = A.state.dealFilter || 'all';
-    var list = ds.filter(function (d) { return st === 'all' ? true : st === 'open' ? d.status === 'open' : st === 'won' ? d.status === 'won' : d.status === 'lost'; });
-    var counts = { all: ds.length, open: ds.filter(function (d) { return d.status === 'open'; }).length, won: ds.filter(function (d) { return d.status === 'won'; }).length, lost: ds.filter(function (d) { return d.status === 'lost'; }).length };
+    var q = (A.state.dq || '').trim().toLowerCase();
+    var view = A.state.dview === 'table' ? 'table' : 'board';
     var sum = function (arr) { return arr.reduce(function (a, d) { return a + d.value; }, 0); };
+    var counts = {
+      all: ds.length,
+      open: ds.filter(function (d) { return d.status === 'open'; }).length,
+      won: ds.filter(function (d) { return d.status === 'won'; }).length,
+      lost: ds.filter(function (d) { return d.status === 'lost'; }).length
+    };
     var openV = sum(ds.filter(function (d) { return d.status === 'open'; }));
     var wonV = sum(ds.filter(function (d) { return d.status === 'won'; }));
     var lostV = sum(ds.filter(function (d) { return d.status === 'lost'; }));
     var closed = counts.won + counts.lost;
     var rate = closed ? Math.round(counts.won / closed * 100) : 0;
+    var avg = counts.all ? Math.round(sum(ds) / counts.all) : 0;
     var chips = [['all', 'الكل'], ['open', 'مفتوحة'], ['won', 'مكسبة'], ['lost', 'خسرناها']];
-    var view = A.state.dview || 'board';
 
-    var body = '<div class="kpis k6">' +
-      '<div class="kpi"><div class="k">قيمة مفتوحة</div><div class="v num">' + A.money(openV) + ' <small>ج.م</small></div></div>' +
-      '<div class="kpi"><div class="k">قيمة مكسبة</div><div class="v num">' + A.money(wonV) + ' <small>ج.م</small></div></div>' +
-      '<div class="kpi"><div class="k">قيمة خاسرة</div><div class="v num">' + A.money(lostV) + ' <small>ج.م</small></div></div>' +
-      '<div class="kpi"><div class="k">عدد الصفقات</div><div class="v num">' + counts.all + '</div></div>' +
-      '<div class="kpi"><div class="k">معدل الإغلاق</div><div class="v num">' + rate + '%</div></div>' +
-      '<div class="kpi"><div class="k">متوسط الصفقة</div><div class="v num">' + A.money(counts.all ? Math.round(sum(ds) / counts.all) : 0) + ' <small>ج.م</small></div></div>' +
-      '</div>' +
-      '<div class="wbar"><div class="chips" style="margin:0">' + chips.map(function (c) {
-        return '<button class="chip ' + (st === c[0] ? 'on' : '') + '" data-act="dfilter" data-f="' + c[0] + '">' + c[1] + ' <b class="num">' + counts[c[0]] + '</b></button>';
-      }).join('') + '</div>' +
-      '<div class="seg" style="margin-inline-start:auto"><button class="' + (view === 'board' ? 'on' : '') + '" data-act="dview" data-v="board">بورد</button>' +
-      '<button class="' + (view === 'table' ? 'on' : '') + '" data-act="dview" data-v="table">جدول</button></div></div>';
+    var rows = ds.filter(function (d) {
+      if (st === 'open' && d.status !== 'open') return false;
+      if (st === 'won' && d.status !== 'won') return false;
+      if (st === 'lost' && d.status !== 'lost') return false;
+      if (!q) return true;
+      var l = A.leadOf(d.leadId) || { name: '' };
+      return ((l.name || '') + ' ' + (d.unit || '') + ' ' + (d.stage || '') + ' ' + d.id + ' ' + (d.ownerId ? A.userOf(d.ownerId).name : '')).toLowerCase().indexOf(q) > -1;
+    });
+    rows.sort(function (a, b) { return b.value - a.value; });
 
-    if (!list.length) body += '<div class="empty">مفيش صفقات بالفلتر ده</div>';
-    else if (view === 'board') {
-      var stages = ['عرض سعر', 'تفاوض', 'حجز', 'تعاقد', 'مقفولة'];
-      body += '<div class="board">' + stages.map(function (sg) {
-        var arr = list.filter(function (d) { return sg === 'مقفولة' ? d.status !== 'open' : (d.status === 'open' && d.stage === sg); });
-        return '<div class="bcol"><div class="bh"><div class="t">' + sg + ' <span class="num">(' + arr.length + ')</span></div>' +
-          '<div class="s num">' + A.money(sum(arr)) + ' م</div></div>' +
-          (arr.length ? arr.map(function (d) {
-            var l = A.leadOf(d.leadId);
-            return '<div class="dcard" data-act="open" data-id="' + d.leadId + '">' +
-              '<div class="r1"><span class="nm">' + A.esc(l ? l.name : '—') + '</span><span class="val num">' + A.money(d.value) + '</span></div>' +
-              '<div class="meta"><span>' + A.esc(d.unit) + '</span></div>' +
-              '<div class="meta"><span class="av sm">' + A.esc(A.initials(A.userOf(d.ownerId).name)) + '</span><span>' + A.esc(A.userOf(d.ownerId).name) + '</span>' +
-              '<span>·</span><span class="num">' + A.fmtDate(d.expectedClose) + '</span>' +
-              (d.status === 'won' ? '<span>·</span><span class="ok">مكسبة</span>' : d.status === 'lost' ? '<span>·</span><span class="late">خاسرة</span>' : '') + '</div>' +
-              (d.status === 'open' ? '<div class="lacts" style="margin-top:7px"><button class="btn sm" data-act="stage" data-id="' + d.id + '">نقل مرحلة</button>' +
-                '<button class="btn sm primary" data-act="close" data-id="' + d.id + '">إقفال</button></div>' : '') +
-              '</div>';
-          }).join('') : '<div class="muted" style="font-size:11px;padding:6px 2px">فاضي</div>') +
-          '</div>';
+    function ownerName(d) { return d.ownerId ? A.userOf(d.ownerId).name : 'غير موزّع'; }
+    function statPill(d) {
+      if (d.status === 'won') return '<span class="dpill ok">مكسبة</span>';
+      if (d.status === 'lost') return '<span class="dpill no">خاسرة</span>';
+      return '<span class="dpill op">مفتوحة</span>';
+    }
+
+    var head = '<div class="anhead"><div><div class="tt">الصفقات</div>' +
+      '<div class="ss">كل صفقة مربوطة بليد ومسؤول ومرحلة — <span class="num">' + counts.all + '</span> صفقة بقيمة <span class="num">' + A.money(sum(ds)) + '</span> مليون ج.م</div></div>' +
+      '<div class="sp"><div class="seg">' +
+      '<button type="button" class="' + (view === 'board' ? 'on' : '') + '" data-act="dview" data-v="board">بورد</button>' +
+      '<button type="button" class="' + (view === 'table' ? 'on' : '') + '" data-act="dview" data-v="table">جدول</button>' +
+      '</div></div></div>';
+
+    var kpis = '<div class="dpkpis">' +
+      '<div class="dpk"><span class="k">قيمة مفتوحة</span><span class="v num">' + A.money(openV) + ' <small>مليون ج.م</small></span><span class="s"><b class="num">' + counts.open + '</b> صفقة شغالة</span></div>' +
+      '<div class="dpk"><span class="k">قيمة مكسبة</span><span class="v num">' + A.money(wonV) + ' <small>مليون ج.م</small></span><span class="s"><b class="num">' + counts.won + '</b> صفقة مقفولة</span></div>' +
+      '<div class="dpk"><span class="k">قيمة خاسرة</span><span class="v num">' + A.money(lostV) + ' <small>مليون ج.م</small></span><span class="s"><b class="num">' + counts.lost + '</b> صفقة</span></div>' +
+      '<div class="dpk"><span class="k">معدل الإغلاق</span><span class="v num">' + rate + ' <small>%</small></span><span class="s">من <b class="num">' + closed + '</b> صفقة مقفولة</span></div>' +
+      '<div class="dpk"><span class="k">متوسط الصفقة</span><span class="v num">' + A.money(avg) + ' <small>مليون ج.م</small></span><span class="s">على كل الصفقات</span></div>' +
+      '</div>';
+
+    var bar = '<div class="dbar"><div class="chips">' + chips.map(function (c) {
+      return '<button type="button" class="chip ' + (st === c[0] ? 'on' : '') + '" data-act="dfilter" data-f="' + c[0] + '">' + c[1] + ' <b class="num">' + counts[c[0]] + '</b></button>';
+    }).join('') + '</div>' +
+      '<div class="search dsearch">' + ICON.search + '<input id="dq" placeholder="ابحث باسم العميل أو الوحدة" value="' + A.esc(A.state.dq || '') + '" data-act="dq"></div>' +
+      '<span class="dcount"><b class="num">' + rows.length + '</b> صفقة معروضة</span></div>';
+
+    var body = head + kpis + bar;
+
+    if (!rows.length) {
+      body += '<div class="dempty"><div class="ic">' + ICON.case + '</div><b>مفيش صفقات بالفلتر ده</b>' +
+        '<p>' + (q ? 'مفيش صفقة بالاسم اللي بتدور عليه. جرّب جزء من الاسم أو امسح البحث.' : 'الفلاتر الحالية مش مطابقة لأي صفقة. اختار «الكل» تشوف كل الصفقات.') + '</p>' +
+        '<button type="button" class="btn sm" data-act="dreset">امسح البحث والفلتر</button></div>';
+    } else if (view === 'board') {
+      var stages = [['عرض سعر', 'quote'], ['تفاوض', 'nego'], ['حجز', 'book'], ['تعاقد', 'contract'], ['مقفولة', 'closed']];
+      body += '<div class="dboard">' + stages.map(function (sg) {
+        var arr = rows.filter(function (d) { return sg[1] === 'closed' ? d.status !== 'open' : (d.status === 'open' && d.stage === sg[0]); });
+        return '<section class="dcol"><header class="dcol-h"><span class="dt">' + sg[0] + '</span>' +
+          '<span class="dc"><b class="num">' + arr.length + '</b> · <span class="num">' + A.money(sum(arr)) + '</span> م</span></header>' +
+          '<div class="dcol-b">' + (arr.length ? arr.map(function (d) {
+            var l = A.leadOf(d.leadId) || { name: '—' };
+            return '<article class="ddeal" data-act="open" data-id="' + d.leadId + '" tabindex="0">' +
+              '<div class="dd-top"><span class="dd-nm">' + A.esc(l.name) + '</span>' +
+              '<span class="dd-v num">' + Math.round(d.value).toLocaleString('en-US') + '<small>ج.م</small></span></div>' +
+              '<div class="dd-unit">' + A.esc(d.unit) + '</div>' +
+              '<div class="dd-meta"><span class="av sm">' + A.esc(A.initials(ownerName(d))) + '</span>' +
+              '<span class="dd-own">' + A.esc(ownerName(d)) + '</span>' +
+              '<span class="dd-dt num">' + A.fmtDate(d.expectedClose) + '</span>' + statPill(d) + '</div>' +
+              (d.status === 'open'
+                ? '<div class="dd-acts"><button type="button" class="dd-b" data-act="stage" data-id="' + d.id + '">نقل مرحلة</button>' +
+                  '<button type="button" class="dd-b pr" data-act="close" data-id="' + d.id + '">إقفال</button></div>'
+                : '') +
+              '</article>';
+          }).join('') : '<div class="dcol-e">مفيش صفقات في المرحلة دي</div>') + '</div></section>';
       }).join('') + '</div>';
     } else {
-      body += '<div class="xlist">' + list.map(function (d) {
-        var l = A.leadOf(d.leadId);
-        var u = A.userOf(d.ownerId);
-        return '<div class="lrow xrow" data-act="open" data-id="' + d.leadId + '">' +
-          '<div class="xname"><span class="nm2">' + A.esc(l ? l.name : '—') + '</span>' +
-          (d.status === 'won' ? '<span class="score cold">مكسبة</span>' : d.status === 'lost' ? '<span class="score hot">خاسرة</span>' : '<span class="score cold">مفتوحة</span>') + '</div>' +
-          '<div class="xphone"><span class="flag">ج.م</span><span class="num">' + Math.round(d.value).toLocaleString('en-US') + '</span></div>' +
-          '<div class="xnote">' + A.esc(d.unit) + ' — ' + A.esc(d.stage) +
-          '<div class="xsub"><span>' + A.esc(u.name) + '</span><span class="num">' + A.fmtDate(d.expectedClose) + '</span><span># ' + A.esc(d.id) + '</span></div></div>' +
-          '<div class="xacts">' +
-          (d.status === 'open' ? '<button class="btn primary xfu" data-act="stage" data-id="' + d.id + '">نقل مرحلة</button>' +
-            '<button class="xico g" data-act="close" data-id="' + d.id + '">' + ICON.case + '</button>' : '') +
-          '<button class="xico y" data-act="open" data-id="' + d.leadId + '">' + ICON.doc + '</button>' +
-          '</div></div>';
-      }).join('') + '</div>';
+      body += '<div class="card dtablecard"><div class="tblwrap"><table class="tbl keephead"><thead><tr>' +
+        '<th>العميل</th><th>الوحدة</th><th>المرحلة</th><th class="ta-l">القيمة</th><th>المسؤول</th><th>الإقفال المتوقع</th><th>الحالة</th><th>إجراء</th>' +
+        '</tr></thead><tbody>' + rows.map(function (d) {
+          var l = A.leadOf(d.leadId) || { name: '—' };
+          return '<tr data-act="open" data-id="' + d.leadId + '">' +
+            '<td><div class="dtc"><span class="av sm">' + A.esc(A.initials(l.name)) + '</span><b>' + A.esc(l.name) + '</b></div></td>' +
+            '<td class="dtu">' + A.esc(d.unit) + '</td>' +
+            '<td><span class="dstage">' + A.esc(d.stage) + '</span></td>' +
+            '<td class="ta-l num dv">' + Math.round(d.value).toLocaleString('en-US') + ' <small>ج.م</small></td>' +
+            '<td>' + A.esc(ownerName(d)) + '</td>' +
+            '<td class="num">' + A.fmtDate(d.expectedClose) + '</td>' +
+            '<td>' + statPill(d) + '</td>' +
+            '<td>' + (d.status === 'open' ? '<button type="button" class="dd-b" data-act="stage" data-id="' + d.id + '">نقل</button>' : '<span class="muted">—</span>') + '</td>' +
+            '</tr>';
+        }).join('') + '</tbody></table></div></div>';
     }
     return A.shell('الصفقات', 'المراحل والإقفال', body, 'deals');
   }
@@ -755,36 +824,39 @@
     var msgs = acts.filter(function (a) { return a.type === 'whatsapp'; }).length;
 
     var cells = [
-      ['ليد جديد', byStatus['new'] || 0, totalL],
-      ['لم يتم الرد', byStatus['noans'] || 0, totalL],
-      ['متابعة', byStatus['follow'] || 0, totalL],
-      ['مهتم', byStatus['interest'] || 0, totalL],
-      ['معاينة', byStatus['visit'] || 0, totalL],
-      ['عرض سعر', byStatus['quote'] || 0, totalL],
-      ['تفاوض', byStatus['nego'] || 0, totalL],
-      ['حجز', byStatus['book'] || 0, totalL],
-      ['تعاقد', byStatus['contract'] || 0, totalL],
-      ['مقفول', byStatus['won'] || 0, totalL],
-      ['مرفوض', byStatus['lost'] || 0, totalL],
-      ['مؤجل', byStatus['later'] || 0, totalL],
-      ['إجمالي الليدز', leads.length, totalL],
-      ['صفقات مفتوحة', openDeals, deals.length || 1],
-      ['صفقات مكسبة', wonDeals, deals.length || 1],
-      ['نسبة التحويل', conv + '%', 0]
+      ['ليد جديد', byStatus['new'] || 0, totalL, 'stage-open', 'new'],
+      ['لم يتم الرد', byStatus['noans'] || 0, totalL, 'stage-open', 'noans'],
+      ['متابعة', byStatus['follow'] || 0, totalL, 'stage-open', 'follow'],
+      ['مهتم', byStatus['interest'] || 0, totalL, 'stage-open', 'interest'],
+      ['معاينة', byStatus['visit'] || 0, totalL, 'stage-open', 'visit'],
+      ['عرض سعر', byStatus['quote'] || 0, totalL, 'stage-open', 'quote'],
+      ['تفاوض', byStatus['nego'] || 0, totalL, 'stage-open', 'nego'],
+      ['حجز', byStatus['book'] || 0, totalL, 'stage-open', 'book'],
+      ['تعاقد', byStatus['contract'] || 0, totalL, 'stage-open', 'contract'],
+      ['مقفول', byStatus['won'] || 0, totalL, 'stage-open', 'won'],
+      ['مرفوض', byStatus['lost'] || 0, totalL, 'stage-open', 'lost'],
+      ['مؤجل', byStatus['later'] || 0, totalL, 'stage-open', 'later'],
+      ['إجمالي الليدز', leads.length, totalL, 'go', '#/workspace'],
+      ['صفقات مفتوحة', openDeals, deals.length || 1, 'go', '#/deals'],
+      ['صفقات مكسبة', wonDeals, deals.length || 1, 'go', '#/deals'],
+      ['نسبة التحويل', conv + '%', 0, 'go', '#/analytics']
     ];
     var grid = cells.map(function (c) {
       var p = c[2] ? pctOf(c[1], c[2]) : '';
-      return '<div class="dxst"><div class="dxst-t"><span class="p num">' + p + '</span><span class="n num">' + c[1] + '</span></div>' +
-        '<div class="dxst-l">' + c[0] + '</div></div>';
+      var attr = c[3] === 'go' ? 'data-act="go" data-go="' + c[4] + '"' : 'data-act="stage-open" data-v="' + c[4] + '"';
+      return '<button type="button" class="dxst" ' + attr + ' title="' + A.esc(c[0]) + ' — اعرض التفاصيل">' +
+        '<span class="dxst-t"><span class="p num">' + p + '</span><span class="n num">' + c[1] + '</span></span>' +
+        '<span class="dxst-l">' + c[0] + '</span></button>';
     }).join('');
 
     var teamTab = A.state.dxTeam || 'day';
     var teamRows = rows.slice(0, 7).map(function (r, i) {
       var pts = teamTab === 'day' ? Math.round(r.s.points / 22) : r.s.points;
-      return '<div class="dxp"><span class="rk num">' + (i + 1) + '</span>' +
+      return '<button type="button" class="dxp" data-act="team-open" data-v="' + r.u.id + '" title="ليدز ' + A.esc(r.u.name) + '">' +
+        '<span class="rk num">' + (i + 1) + '</span>' +
         '<span class="av">' + A.esc(A.initials(r.u.name)) + '</span>' +
         '<span class="tx"><b>' + A.esc(r.u.name) + '</b><i>' + A.esc(A.roleName(r.u.role)) + '</i>' +
-        '<u class="num">' + pts + ' نقطة</u></span></div>';
+        '<u class="num">' + pts + ' نقطة</u></span></button>';
     }).join('');
 
     var meetings = leads.filter(function (l) { return l.nextAt; }).sort(function (a, b) { return new Date(a.nextAt) - new Date(b.nextAt); }).slice(0, 2);
@@ -792,14 +864,14 @@
     var sideTab = A.state.dxSide || 'meet';
     var sideItems = (sideTab === 'meet' ? meetings.map(function (l) {
       var d = new Date(l.nextAt);
-      return '<div class="dxev"><span class="dt"><b class="num">' + d.getDate() + '</b><i>' + A.monthShort(d) + '</i></span>' +
+      return '<button type="button" class="dxev" data-act="open" data-id="' + l.id + '"><span class="dt"><b class="num">' + d.getDate() + '</b><i>' + A.monthShort(d) + '</i></span>' +
         '<span class="tx"><b>' + A.esc(l.name) + '</b><i>' + A.esc(l.interest || 'متابعة') + '</i></span>' +
-        '<span class="tm num">' + A.fmtTime(l.nextAt) + '</span></div>';
+        '<span class="tm num">' + A.fmtTime(l.nextAt) + '</span></button>';
     }) : recentDeals.map(function (d) {
       var l = A.leadOf(d.leadId) || { name: '—' };
-      return '<div class="dxev"><span class="dt ok"><b>✓</b></span>' +
+      return '<button type="button" class="dxev" data-act="open" data-id="' + d.leadId + '"><span class="dt ok"><b>✓</b></span>' +
         '<span class="tx"><b>' + A.esc(l.name) + '</b><i>' + A.esc(d.stage) + '</i></span>' +
-        '<span class="tm num">' + A.money(d.value) + '</span></div>';
+        '<span class="tm num">' + A.money(d.value) + '</span></button>';
     })).join('') || '<div class="empty sm">مفيش حاجة قريبة</div>';
 
     var now = new Date();
@@ -819,11 +891,12 @@
           '<div class="card dxcard">' +
             '<div class="dxcard-h">أنشطة اليوم</div>' +
             '<div class="dxcard-s">المكالمات والرسائل والاجتماعات</div>' +
-            '<div class="dxdonut-wrap"><div class="dxdonut" style="background:conic-gradient(#3576D4 0 ' + Math.round(calls / Math.max(calls + msgs + visits, 1) * 100) + '%,#22C55E ' + Math.round(calls / Math.max(calls + msgs + visits, 1) * 100) + '% ' + Math.round((calls + msgs) / Math.max(calls + msgs + visits, 1) * 100) + '%,#A855F7 ' + Math.round((calls + msgs) / Math.max(calls + msgs + visits, 1) * 100) + '% 100%)">' +
-              '<span class="num">' + (calls + msgs + visits) + '</span></div>' +
-              '<div class="dxleg"><span><i style="background:#3576D4"></i>مكالمات <b class="num">' + calls + '</b></span>' +
-              '<span><i style="background:#22C55E"></i>رسائل <b class="num">' + msgs + '</b></span>' +
-              '<span><i style="background:#A855F7"></i>زيارات <b class="num">' + visits + '</b></span></div></div>' +
+            '<div class="dxdonut-wrap"><button type="button" class="dxdonut" data-act="audit-type" data-v="all" title="اعرض كل الأنشطة" style="background:conic-gradient(#2B5C8A 0 ' + Math.round(calls / Math.max(calls + msgs + visits, 1) * 100) + '%,#2F7D5B ' + Math.round(calls / Math.max(calls + msgs + visits, 1) * 100) + '% ' + Math.round((calls + msgs) / Math.max(calls + msgs + visits, 1) * 100) + '%,#8C6BB1 ' + Math.round((calls + msgs) / Math.max(calls + msgs + visits, 1) * 100) + '% 100%)">' +
+              '<span class="num">' + (calls + msgs + visits) + '</span></button>' +
+              '<div class="dxleg">' +
+              '<button type="button" data-act="audit-type" data-v="call"><i style="background:#2B5C8A"></i>مكالمات <b class="num">' + calls + '</b></button>' +
+              '<button type="button" data-act="audit-type" data-v="whatsapp"><i style="background:#2F7D5B"></i>رسائل <b class="num">' + msgs + '</b></button>' +
+              '<button type="button" data-act="audit-type" data-v="visit"><i style="background:#8C6BB1"></i>زيارات <b class="num">' + visits + '</b></button></div></div>' +
           '</div>' +
         '</div>' +
         '<div class="dxcol dxteamc">' +
@@ -834,10 +907,15 @@
           '</div>' +
         '</div>' +
         '<div class="dxcol dxmainc">' +
-          '<div class="dxinfo"><button class="dxf" title="تصفية">' + ICON.filter + '</button><span>كل المعلومات: <b class="num">' + leads.length + '</b></span></div>' +
+          '<div class="dxinfo"><button class="dxf" title="تصفية" data-act="go" data-go="#/workspace">' + ICON.filter + '</button>' +
+            '<span>كل المعلومات: <b class="num">' + leads.length + '</b></span><span class="dxhint">اضغط أي مرحلة تشوف ليدزها في مساحة العمل</span></div>' +
           '<div class="dxgrid">' + grid + '</div>' +
           '<div class="dxmore"><button class="dxmore-b" data-act="go" data-go="#/statuses">عرض المزيد من المراحل</button>' +
-            '<div class="dxchips"><span>أحدث الأنشطة</span><span>العملاء الجدد</span><span>التحديثات الحديثة</span><span>العملاء المحتملون</span></div></div>' +
+            '<div class="dxchips">' +
+              '<button type="button" data-act="audit-type" data-v="all">أحدث الأنشطة</button>' +
+              '<button type="button" data-act="wsort" data-v="new">العملاء الجدد</button>' +
+              '<button type="button" data-act="audit-type" data-v="followup">التحديثات الحديثة</button>' +
+              '<button type="button" data-act="wstage" data-v="interest">العملاء المحتملون</button></div></div>' +
         '</div>' +
       '</div>';
     return A.shell('لوحة التحكم', A.ME.role === 'manager' ? 'كل الفريق' : A.ME.role === 'leader' ? 'فريقي' : 'أرقامي', body, 'dash');
