@@ -29,6 +29,8 @@
     else if (r.name === 'import') html = V.import();
     else if (r.name === 'deals') html = V.deals();
     else if (r.name === 'dash') html = V.dash();
+    else if (r.name === 'analytics') html = window.An.view();
+    else if (r.name === 'audit') html = window.An.audit();
     else if (r.name === 'reports') html = V.reports();
     else if (r.name === 'notifications') html = V.notifications();
     else if (r.name === 'settings') html = V.settings();
@@ -379,6 +381,10 @@
       case 'filter': A.state.filter = t.getAttribute('data-f'); render(); break;
       case 'clear-q': A.state.q = ''; render(); break;
       case 'dxteam': A.state.dxTeam = t.getAttribute('data-v'); render(); break;
+      case 'anp': A.state.anp = t.getAttribute('data-v'); render(); break;
+      case 'autype': A.state.au = A.state.au || { who: 'all', type: 'all', n: 40 }; A.state.au.type = t.getAttribute('data-v'); A.state.au.n = 40; render(); break;
+      case 'aumore': A.state.au.n = (A.state.au.n || 40) + 40; render(); break;
+      case 'tsearch': { var box = document.getElementById('tnsearch'); if (box) { box.classList.toggle('open'); if (box.classList.contains('open')) { var gi = document.getElementById('gq'); if (gi) gi.focus(); } } break; }
       case 'dxside': A.state.dxSide = t.getAttribute('data-v'); render(); break;
       case 'tab': A.state.tab = t.getAttribute('data-tab'); render(); break;
       case 'log': logActivity(id, t.getAttribute('data-type')); break;
@@ -581,6 +587,9 @@
       render();
       var q = document.getElementById('q');
       if (q) { q.focus(); try { q.setSelectionRange(pos, pos); } catch (err) { } }
+    }
+    if (t && t.getAttribute && t.getAttribute('data-act') === 'auwho') {
+      A.state.au = A.state.au || { who: 'all', type: 'all', n: 40 }; A.state.au.who = t.value; A.state.au.n = 40; render(); return;
     }
     if (t && t.getAttribute && t.getAttribute('data-act') === 'gsearch') {
       A.state.q = t.value; A.state.filter = 'all';
